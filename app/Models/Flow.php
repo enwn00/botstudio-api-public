@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\FlowFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Flow extends Model
+{
+    /** @use HasFactory<FlowFactory> */
+    use HasFactory;
+
+    public const KINDS = ['일반', '시작', '폴백', '상담사', '이벤트'];
+
+    public const SYSTEM_KINDS = ['시작', '폴백', '상담사'];
+
+    protected $fillable = ['bot_id', 'flow_key', 'name', 'kind', 'active', 'graph', 'live_version', 'live_graph', 'live_at', 'position'];
+
+    protected function casts(): array
+    {
+        // 그래프는 'object' 로 둔다 — 'array' 로 풀면 빈 객체 {} 가 [] 로 바뀌어 프론트의 cfg·inputs 가 깨진다.
+        return [
+            'active' => 'boolean',
+            'graph' => 'object',
+            'live_graph' => 'object',
+            'live_at' => 'datetime',
+        ];
+    }
+
+    public function bot(): BelongsTo
+    {
+        return $this->belongsTo(Bot::class);
+    }
+}

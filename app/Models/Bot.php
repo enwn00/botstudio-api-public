@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\BotFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Bot extends Model
+{
+    /** @use HasFactory<BotFactory> */
+    use HasFactory;
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    protected $fillable = ['id', 'name', 'description', 'channels', 'created_on', 'intents', 'contexts', 'evals'];
+
+    protected function casts(): array
+    {
+        return [
+            'channels' => 'array',
+            'intents' => 'array',
+            'contexts' => 'array',
+            'evals' => 'array',
+            'created_on' => 'date',
+        ];
+    }
+
+    public function flows(): HasMany
+    {
+        return $this->hasMany(Flow::class)->orderBy('position')->orderBy('id');
+    }
+
+    public function publishes(): HasMany
+    {
+        return $this->hasMany(FlowPublish::class)->orderByDesc('published_at')->orderByDesc('id');
+    }
+}
