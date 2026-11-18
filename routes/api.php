@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\BotController;
 use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\FlowController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Chat\BotController as ChatBotController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -20,4 +21,10 @@ Route::prefix('v1')->group(function (): void {
 
     // 시안 데이터로 되돌리기 — 로컬에서만
     Route::post('/demo/reset', [DemoController::class, 'reset']);
+});
+
+// 챗봇 페이지(고객 화면) 전용 — 공개된 것만 읽는다
+Route::prefix('chat/v1')->group(function (): void {
+    Route::get('/bots', [ChatBotController::class, 'index']);
+    Route::get('/bots/{bot}', [ChatBotController::class, 'show']);
 });

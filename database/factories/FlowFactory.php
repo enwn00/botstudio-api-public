@@ -41,4 +41,14 @@ class FlowFactory extends Factory
     {
         return $this->state(fn (): array => ['kind' => $kind, 'name' => $kind]);
     }
+
+    /** 공개까지 한 흐름. 운영 그래프를 따로 주지 않으면 초안과 같다. */
+    public function published(int $version = 1, ?object $liveGraph = null): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'live_version' => $version,
+            'live_graph' => $liveGraph ?? $attributes['graph'],
+            'live_at' => now(),
+        ]);
+    }
 }
