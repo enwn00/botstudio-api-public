@@ -1519,13 +1519,23 @@
               "y": 60
             },
             {
+              "id": "n4q",
+              "type": "module",
+              "title": "본인 확인",
+              "cfg": {
+                "module": "f_verify"
+              },
+              "x": 300,
+              "y": 40
+            },
+            {
               "id": "n4o",
               "type": "message",
               "title": "예약 안내",
               "cfg": {
-                "text": "회의실 예약은 웹에서 바로 하실 수 있어요. (준비 중인 시나리오)"
+                "text": "{member_name}님, 회의실 예약은 웹에서 바로 하실 수 있어요. (준비 중인 시나리오)"
               },
-              "x": 300,
+              "x": 580,
               "y": 40
             },
             {
@@ -1535,19 +1545,58 @@
               "cfg": {
                 "text": ""
               },
-              "x": 580,
+              "x": 860,
               "y": 60
+            },
+            {
+              "id": "n4r",
+              "type": "handoff",
+              "title": "상담사 연결",
+              "cfg": {
+                "message": "상담사에게 연결할게요.",
+                "pass": []
+              },
+              "x": 580,
+              "y": 240
+            },
+            {
+              "id": "n4s",
+              "type": "end",
+              "title": "그만둠",
+              "cfg": {
+                "text": "예약을 그만뒀어요. 필요하시면 다시 불러 주세요."
+              },
+              "x": 580,
+              "y": 460
             }
           ],
           "edges": [
             {
-              "id": "e4q",
+              "id": "e41",
               "from": "n4n",
               "port": "다음",
+              "to": "n4q"
+            },
+            {
+              "id": "e42",
+              "from": "n4q",
+              "port": "확인됨",
               "to": "n4o"
             },
             {
-              "id": "e4r",
+              "id": "e43",
+              "from": "n4q",
+              "port": "확인 실패",
+              "to": "n4r"
+            },
+            {
+              "id": "e44",
+              "from": "n4q",
+              "port": "그만둠",
+              "to": "n4s"
+            },
+            {
+              "id": "e45",
               "from": "n4o",
               "port": "다음",
               "to": "n4p"
@@ -1556,6 +1605,373 @@
         },
         "live": null,
         "updated": "11/05 15:31"
+      },
+      {
+        "id": "f_verify",
+        "name": "본인 확인",
+        "kind": "모듈",
+        "active": true,
+        "graph": {
+          "nodes": [
+            {
+              "id": "v1",
+              "type": "start",
+              "title": "본인 확인",
+              "cfg": {},
+              "x": 40,
+              "y": 60
+            },
+            {
+              "id": "v2",
+              "type": "form",
+              "title": "회원 확인",
+              "cfg": {
+                "title": "회원 확인",
+                "desc": "본인 확인을 위해 정보를 입력해 주세요.",
+                "fields": [
+                  {
+                    "key": "member_type",
+                    "label": "회원 유형",
+                    "type": "radio",
+                    "options": [
+                      "개인",
+                      "법인"
+                    ],
+                    "required": true,
+                    "visible": null
+                  },
+                  {
+                    "key": "member_name_input",
+                    "label": "이름",
+                    "type": "text",
+                    "required": true,
+                    "visible": {
+                      "target": "member_type",
+                      "op": "eq",
+                      "value": "개인"
+                    }
+                  },
+                  {
+                    "key": "phone",
+                    "label": "휴대폰 번호",
+                    "type": "phone_verify",
+                    "required": true,
+                    "visible": {
+                      "target": "member_type",
+                      "op": "eq",
+                      "value": "개인"
+                    }
+                  },
+                  {
+                    "key": "biz_no",
+                    "label": "사업자등록번호",
+                    "type": "bizno",
+                    "required": true,
+                    "visible": {
+                      "target": "member_type",
+                      "op": "eq",
+                      "value": "법인"
+                    }
+                  }
+                ]
+              },
+              "x": 300,
+              "y": 40
+            },
+            {
+              "id": "v3",
+              "type": "tool",
+              "title": "회원 찾기",
+              "cfg": {
+                "part": "member_find",
+                "inputs": {
+                  "회원 유형": "member_type",
+                  "이름": "member_name_input",
+                  "휴대폰 번호": "phone",
+                  "사업자등록번호": "biz_no"
+                }
+              },
+              "x": 580,
+              "y": 40
+            },
+            {
+              "id": "v4",
+              "type": "message",
+              "title": "회원 없음 안내",
+              "cfg": {
+                "text": "입력하신 정보로 회원을 찾지 못했어요. 다시 확인해 주세요."
+              },
+              "x": 580,
+              "y": 330
+            },
+            {
+              "id": "v5",
+              "type": "end",
+              "title": "확인됨",
+              "cfg": {
+                "text": "",
+                "result": "확인됨"
+              },
+              "x": 860,
+              "y": 60
+            },
+            {
+              "id": "v6",
+              "type": "end",
+              "title": "확인 실패",
+              "cfg": {
+                "text": "지금은 회원 확인이 어려워요.",
+                "result": "확인 실패"
+              },
+              "x": 860,
+              "y": 260
+            },
+            {
+              "id": "v7",
+              "type": "end",
+              "title": "그만둠",
+              "cfg": {
+                "text": "입력을 취소했어요.",
+                "result": "그만둠"
+              },
+              "x": 300,
+              "y": 520
+            }
+          ],
+          "edges": [
+            {
+              "id": "ve1",
+              "from": "v1",
+              "port": "다음",
+              "to": "v2"
+            },
+            {
+              "id": "ve2",
+              "from": "v2",
+              "port": "완료",
+              "to": "v3"
+            },
+            {
+              "id": "ve3",
+              "from": "v2",
+              "port": "인증 3회 실패",
+              "to": "v6"
+            },
+            {
+              "id": "ve4",
+              "from": "v2",
+              "port": "나가기",
+              "to": "v7"
+            },
+            {
+              "id": "ve5",
+              "from": "v3",
+              "port": "성공",
+              "to": "v5"
+            },
+            {
+              "id": "ve6",
+              "from": "v3",
+              "port": "대상 없음",
+              "to": "v4"
+            },
+            {
+              "id": "ve7",
+              "from": "v3",
+              "port": "시스템 오류",
+              "to": "v6"
+            },
+            {
+              "id": "ve8",
+              "from": "v4",
+              "port": "다음",
+              "to": "v2"
+            }
+          ]
+        },
+        "live": {
+          "ver": 1,
+          "graph": {
+            "nodes": [
+              {
+                "id": "v1",
+                "type": "start",
+                "title": "본인 확인",
+                "cfg": {},
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "v2",
+                "type": "form",
+                "title": "회원 확인",
+                "cfg": {
+                  "title": "회원 확인",
+                  "desc": "본인 확인을 위해 정보를 입력해 주세요.",
+                  "fields": [
+                    {
+                      "key": "member_type",
+                      "label": "회원 유형",
+                      "type": "radio",
+                      "options": [
+                        "개인",
+                        "법인"
+                      ],
+                      "required": true,
+                      "visible": null
+                    },
+                    {
+                      "key": "member_name_input",
+                      "label": "이름",
+                      "type": "text",
+                      "required": true,
+                      "visible": {
+                        "target": "member_type",
+                        "op": "eq",
+                        "value": "개인"
+                      }
+                    },
+                    {
+                      "key": "phone",
+                      "label": "휴대폰 번호",
+                      "type": "phone_verify",
+                      "required": true,
+                      "visible": {
+                        "target": "member_type",
+                        "op": "eq",
+                        "value": "개인"
+                      }
+                    },
+                    {
+                      "key": "biz_no",
+                      "label": "사업자등록번호",
+                      "type": "bizno",
+                      "required": true,
+                      "visible": {
+                        "target": "member_type",
+                        "op": "eq",
+                        "value": "법인"
+                      }
+                    }
+                  ]
+                },
+                "x": 300,
+                "y": 40
+              },
+              {
+                "id": "v3",
+                "type": "tool",
+                "title": "회원 찾기",
+                "cfg": {
+                  "part": "member_find",
+                  "inputs": {
+                    "회원 유형": "member_type",
+                    "이름": "member_name_input",
+                    "휴대폰 번호": "phone",
+                    "사업자등록번호": "biz_no"
+                  }
+                },
+                "x": 580,
+                "y": 40
+              },
+              {
+                "id": "v4",
+                "type": "message",
+                "title": "회원 없음 안내",
+                "cfg": {
+                  "text": "입력하신 정보로 회원을 찾지 못했어요. 다시 확인해 주세요."
+                },
+                "x": 580,
+                "y": 330
+              },
+              {
+                "id": "v5",
+                "type": "end",
+                "title": "확인됨",
+                "cfg": {
+                  "text": "",
+                  "result": "확인됨"
+                },
+                "x": 860,
+                "y": 60
+              },
+              {
+                "id": "v6",
+                "type": "end",
+                "title": "확인 실패",
+                "cfg": {
+                  "text": "지금은 회원 확인이 어려워요.",
+                  "result": "확인 실패"
+                },
+                "x": 860,
+                "y": 260
+              },
+              {
+                "id": "v7",
+                "type": "end",
+                "title": "그만둠",
+                "cfg": {
+                  "text": "입력을 취소했어요.",
+                  "result": "그만둠"
+                },
+                "x": 300,
+                "y": 520
+              }
+            ],
+            "edges": [
+              {
+                "id": "ve1",
+                "from": "v1",
+                "port": "다음",
+                "to": "v2"
+              },
+              {
+                "id": "ve2",
+                "from": "v2",
+                "port": "완료",
+                "to": "v3"
+              },
+              {
+                "id": "ve3",
+                "from": "v2",
+                "port": "인증 3회 실패",
+                "to": "v6"
+              },
+              {
+                "id": "ve4",
+                "from": "v2",
+                "port": "나가기",
+                "to": "v7"
+              },
+              {
+                "id": "ve5",
+                "from": "v3",
+                "port": "성공",
+                "to": "v5"
+              },
+              {
+                "id": "ve6",
+                "from": "v3",
+                "port": "대상 없음",
+                "to": "v4"
+              },
+              {
+                "id": "ve7",
+                "from": "v3",
+                "port": "시스템 오류",
+                "to": "v6"
+              },
+              {
+                "id": "ve8",
+                "from": "v4",
+                "port": "다음",
+                "to": "v2"
+              }
+            ]
+          },
+          "at": "11/04 16:10"
+        },
+        "updated": "11/04 16:10"
       },
       {
         "id": "f_fallback",
@@ -1834,6 +2250,12 @@
         "ver": 2,
         "at": "10/30 11:10",
         "memo": "문서 검색 기준 0.75로 올림"
+      },
+      {
+        "flow": "본인 확인",
+        "ver": 1,
+        "at": "11/04 16:10",
+        "memo": "회원 확인을 모듈로 분리"
       }
     ],
     "evals": [

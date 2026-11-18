@@ -34,6 +34,16 @@ class FlowApiTest extends TestCase
         $this->assertSame('예약 변경', $response->json('data.0.history.0.flow'));
     }
 
+    public function test_seeded_scenario_that_calls_the_module_can_be_published(): void
+    {
+        $this->seed(PrototypeSeeder::class);
+
+        $response = $this->postJson('/api/v1/bots/b1/flows/f_booking/publish', ['memo' => '본인 확인 모듈 사용']);
+
+        $response->assertOk()->assertJsonPath('data.flow.live.ver', 1);
+        $this->assertSame(1, Flow::where('flow_key', 'f_booking')->firstOrFail()->live_version);
+    }
+
     public function test_seeder_does_not_run_twice(): void
     {
         $this->seed(PrototypeSeeder::class);
@@ -96,7 +106,7 @@ class FlowApiTest extends TestCase
 
         $this->postJson("/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}/publish", ['graph' => $graph])
             ->assertUnprocessable()
-            ->assertJsonFragment(['「결제 취소」: 부품이 없습니다']);
+            ->assertJsonFragment(['「결제 취소」: API 도구가 없습니다']);
         $this->assertNull($flow->fresh()->live_version);
     }
 

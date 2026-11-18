@@ -2,13 +2,15 @@
 
 namespace App\Support;
 
+use App\Models\Flow;
+
 /**
- * 서버가 다시 보는 그래프 검사(저장·공개 공통). 화면 검사(프론트 rules.ts)는 안내용이고, 여기서 막은 것은 저장되지 않는다.
- * 지금은 구조·연결·공개 필수 조건만 본다 — 전체 규칙 이전은 docs/작업_현황.md 의 후속 과제.
+ * 서버가 다시 보는 그래프 검사(저장·공개 공통). 화면 검사(관리자 페이지의 rules.ts)는 안내용이고, 여기서 막은 것은 저장되지 않는다.
+ * 구조·연결과, 챗봇 페이지에서 대화가 깨지는 것(없는 도구·없는 인텐트·공개 안 된 모듈·돌고 도는 호출)만 본다.
  */
 final class GraphValidator
 {
-    public const TYPES = ['start', 'message', 'choice', 'form', 'list', 'condition', 'set', 'jump', 'end', 'tool', 'handoff', 'doc'];
+    public const TYPES = ['start', 'message', 'choice', 'form', 'list', 'condition', 'set', 'jump', 'end', 'tool', 'handoff', 'doc', 'module'];
 
     public const PARTS = ['member_find', 'reservation_list', 'reservation_change'];
 
@@ -70,30 +72,93 @@ final class GraphValidator
         return $errors;
     }
 
-    /** @param list<string> $flowKeys 같은 봇의 흐름 키 @return list<string> 공개를 막는 오류 */
-    public static function publishErrors(object $graph, array $flowKeys, string $selfKey, string $kind): array
+    /**
+     * 그래프가 「모듈 호출」 노드로 부르는 모듈 키들.
+     *
+     * @return list<string>
+     */
+    public static function moduleCalls(mixed $graph): array
+    {
+        $calls = [];
+        foreach (is_object($graph) && is_array($graph->nodes ?? null) ? $graph->nodes : [] as $node) {
+            if (is_object($node) && ($node->type ?? '') === 'module' && (string) ($node->cfg->module ?? '') !== '') {
+                $calls[(string) $node->cfg->module] = true;
+            }
+        }
+
+        return array_map('strval', array_keys($calls));
+    }
+
+    /**
+     * 공개를 막는 오류. 챗봇 페이지는 운영 버전만 받으므로, 다른 흐름은 운영 그래프(live)를 기준으로 본다.
+     *
+     * @param  list<array{key: string, name: string, kind: string, live: ?object}>  $flows  같은 봇의 흐름 전부(자기 포함)
+     * @param  list<string>  $intentNames  같은 봇의 인텐트 이름
+     * @return list<string>
+     */
+    public static function publishErrors(object $graph, string $selfKey, string $kind, array $flows, array $intentNames): array
     {
         $errors = self::structureErrors($graph);
         if ($errors !== []) {
             return $errors;
         }
+        $byKey = array_column($flows, null, 'key');
         foreach ($graph->nodes as $node) {
             $title = '「'.($node->title ?? $node->id).'」';
             $cfg = (object) ($node->cfg ?? new \stdClass);
-            if ($node->type === 'start' && $kind === '일반' && (string) ($cfg->intent ?? '') === '') {
-                $errors[] = "{$title}: 시작 인텐트를 고르세요";
+            if ($node->type === 'start' && $kind === '일반') {
+                $intent = (string) ($cfg->intent ?? '');
+                if ($intent === '') {
+                    $errors[] = "{$title}: 시작 인텐트를 고르세요";
+                } elseif (! in_array($intent, $intentNames, true)) {
+                    $errors[] = "{$title}: 「{$intent}」 인텐트가 없습니다";
+                }
             }
             if ($node->type === 'tool' && ! in_array($cfg->part ?? '', self::PARTS, true)) {
-                $errors[] = "{$title}: 부품이 없습니다";
+                $errors[] = "{$title}: API 도구가 없습니다";
             }
             if ($node->type === 'jump') {
-                $target = (string) ($cfg->flow ?? '');
-                if ($target === '' || ! in_array($target, $flowKeys, true) || $target === $selfKey) {
-                    $errors[] = "{$title}: 넘어갈 흐름이 올바르지 않습니다";
+                $target = $byKey[(string) ($cfg->flow ?? '')] ?? null;
+                if ($target === null || $target['key'] === $selfKey || $target['kind'] === Flow::MODULE) {
+                    $errors[] = "{$title}: 넘어갈 시나리오가 올바르지 않습니다";
+                }
+            }
+            if ($node->type === 'module') {
+                $target = $byKey[(string) ($cfg->module ?? '')] ?? null;
+                if ($target === null || $target['kind'] !== Flow::MODULE || $target['key'] === $selfKey) {
+                    $errors[] = "{$title}: 부를 모듈을 고르세요";
+                } elseif ($target['live'] === null) {
+                    $errors[] = "{$title}: 「{$target['name']}」 모듈이 아직 공개되지 않았습니다. 모듈을 먼저 공개하세요";
+                } elseif (self::reaches($target['key'], $selfKey, $byKey)) {
+                    $errors[] = "{$title}: 모듈이 돌고 돌아 자기 자신을 부릅니다";
                 }
             }
         }
+        if ($kind === Flow::MODULE && array_filter($graph->nodes, fn ($node): bool => $node->type === 'end') === []) {
+            $errors[] = '모듈에는 종료 노드가 하나 이상 있어야 부른 곳으로 돌아갑니다';
+        }
 
         return $errors;
+    }
+
+    /**
+     * $from 모듈이 (직접 또는 다른 모듈을 거쳐) $target 을 부르는가.
+     *
+     * @param  array<string, array{key: string, name: string, kind: string, live: ?object}>  $byKey
+     * @param  array<string, true>  $seen
+     */
+    private static function reaches(string $from, string $target, array $byKey, array $seen = []): bool
+    {
+        if (isset($seen[$from])) {
+            return false;
+        }
+        $seen[$from] = true;
+        foreach (self::moduleCalls($byKey[$from]['live'] ?? null) as $next) {
+            if ($next === $target || self::reaches($next, $target, $byKey, $seen)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

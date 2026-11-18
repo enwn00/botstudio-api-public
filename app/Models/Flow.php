@@ -12,7 +12,10 @@ class Flow extends Model
     /** @use HasFactory<FlowFactory> */
     use HasFactory;
 
-    public const KINDS = ['일반', '시작', '폴백', '상담사', '이벤트'];
+    /** 일반 = 인텐트로 시작하는 시나리오, 모듈 = 다른 시나리오가 불러 쓰는 흐름, 나머지 = 봇이 정해진 때 부르는 기본 흐름 */
+    public const KINDS = ['일반', '모듈', '시작', '폴백', '상담사', '이벤트'];
+
+    public const MODULE = '모듈';
 
     public const SYSTEM_KINDS = ['시작', '폴백', '상담사'];
 

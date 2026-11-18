@@ -8,6 +8,7 @@ use App\Http\Resources\FlowResource;
 use App\Models\Bot;
 use App\Models\Flow;
 use App\Models\FlowPublish;
+use App\Support\BotNlu;
 use App\Support\DisplayTime;
 use App\Support\GraphValidator;
 use Illuminate\Http\JsonResponse;
@@ -25,10 +26,10 @@ class FlowController extends Controller
         $body = $this->jsonBody($request);
         $key = (string) ($body->id ?? '');
         if (! preg_match(self::KEY_PATTERN, $key)) {
-            $this->failWith('id', ['흐름 키는 영문·숫자·밑줄 1~40자입니다.']);
+            $this->failWith('id', ['시나리오 키는 영문·숫자·밑줄 1~40자입니다.']);
         }
         if ($bot->flows()->where('flow_key', $key)->exists()) {
-            $this->failWith('id', ['이미 있는 흐름 키입니다.']);
+            $this->failWith('id', ['이미 있는 시나리오 키입니다.']);
         }
         $name = $this->validName($body->name ?? '');
         $errors = GraphValidator::structureErrors($body->graph ?? null);
@@ -76,7 +77,15 @@ class FlowController extends Controller
     {
         $flow = $this->findFlow($bot, $flowKey);
         if (in_array($flow->kind, Flow::SYSTEM_KINDS, true)) {
-            $this->failWith('kind', ['시스템 흐름은 지울 수 없습니다.']);
+            $this->failWith('kind', ['기본 흐름은 지울 수 없습니다.']);
+        }
+        if ($flow->kind === Flow::MODULE) {
+            $callers = $bot->flows
+                ->filter(fn (Flow $other): bool => $other->isNot($flow) && in_array($flowKey, [...GraphValidator::moduleCalls($other->graph), ...GraphValidator::moduleCalls($other->live_graph)], true))
+                ->pluck('name')->all();
+            if ($callers !== []) {
+                $this->failWith('kind', ['이 모듈을 부르는 시나리오가 있어 지울 수 없습니다: '.implode(', ', $callers)]);
+            }
         }
         $flow->delete();
 
@@ -89,8 +98,9 @@ class FlowController extends Controller
         $flow = $this->findFlow($bot, $flowKey);
         $body = $this->jsonBody($request);
         $graph = property_exists($body, 'graph') ? $body->graph : $flow->graph;
-        $flowKeys = $bot->flows()->pluck('flow_key')->all();
-        $errors = GraphValidator::publishErrors((object) $graph, $flowKeys, $flow->flow_key, $flow->kind);
+        $flows = $bot->flows->map(fn (Flow $item): array => ['key' => $item->flow_key, 'name' => $item->name, 'kind' => $item->kind, 'live' => $item->live_graph])->all();
+        $intentNames = array_column(BotNlu::fromStored($bot->intents ?? []), 'name');
+        $errors = GraphValidator::publishErrors((object) $graph, $flow->flow_key, $flow->kind, $flows, $intentNames);
         if ($errors !== []) {
             $this->failWith('graph', $errors);
         }
@@ -129,7 +139,7 @@ class FlowController extends Controller
     {
         $name = trim((string) $name);
         if ($name === '' || mb_strlen($name) > 80) {
-            $this->failWith('name', ['흐름 이름은 1~80자로 넣어 주세요.']);
+            $this->failWith('name', ['시나리오 이름은 1~80자로 넣어 주세요.']);
         }
 
         return $name;
