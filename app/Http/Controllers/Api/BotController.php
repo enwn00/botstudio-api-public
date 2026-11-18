@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\BotResource;
 use App\Models\Bot;
 use App\Models\Flow;
+use App\Support\BotNlu;
 use App\Support\BotSettings;
 use App\Support\GraphValidator;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +25,7 @@ class BotController extends Controller
         return BotResource::collection(Bot::with(['flows', 'publishes'])->orderBy('created_at')->orderBy('id')->get());
     }
 
-    /** 새 봇: 프론트가 시스템 흐름·템플릿까지 만든 봇 전체를 보낸다(빈 봇·고객센터 기본·샘플 복사 공통). */
+    /** 새 봇: 화면이 기본 흐름·템플릿까지 만든 봇 전체를 보낸다(빈 봇·고객센터 기본·샘플 복사 공통). 새 봇의 예시 문장은 학습된 상태로 시작한다. */
     public function store(Request $request): JsonResponse
     {
         $body = $this->jsonBody($request);
@@ -39,15 +40,21 @@ class BotController extends Controller
                 $this->failWith("flows.$index", $errors);
             }
         }
+        $entities = BotNlu::normalizeEntities($this->toArray($body->entities ?? []));
+        $intents = BotNlu::train(BotNlu::normalizeIntents($this->toArray($body->intents ?? [])));
+        $this->failIfAny('entities', BotNlu::entityErrors($entities));
+        $this->failIfAny('intents', BotNlu::intentErrors($intents, $entities));
 
-        $bot = DB::transaction(function () use ($body, $name, $flows) {
+        $bot = DB::transaction(function () use ($body, $name, $flows, $intents, $entities) {
             $bot = Bot::create([
                 'id' => 'b'.Str::lower(Str::random(10)),
                 'name' => $name,
                 'description' => mb_substr(trim((string) ($body->desc ?? '')), 0, 200),
                 'channels' => $this->toArray($body->channels ?? ['웹 채팅']),
                 'created_on' => now()->toDateString(),
-                'intents' => $this->toArray($body->intents ?? []),
+                'intents' => $intents,
+                'entities' => $entities,
+                'nlu' => [...BotNlu::thresholds(null), 'trainedAt' => now()->toIso8601String()],
                 'contexts' => $this->toArray($body->contexts ?? []),
                 'evals' => $this->toArray($body->evals ?? []),
                 'settings' => $this->settingsFrom($body),
@@ -74,7 +81,7 @@ class BotController extends Controller
         return (new BotResource($bot->fresh()))->response()->setStatusCode(201);
     }
 
-    /** 봇 설정(이름·설명·채널·인텐트·컨텍스트·평가 세트·챗봇 페이지 설정) 중 보낸 것만 바꾼다. */
+    /** 봇 설정(이름·설명·채널·인텐트·엔터티·추론 기준·변수·평가 세트·챗봇 페이지 설정) 중 보낸 것만 바꾼다. */
     public function update(Request $request, Bot $bot): BotResource
     {
         $body = $this->jsonBody($request);
@@ -88,20 +95,93 @@ class BotController extends Controller
         if (isset($body->desc)) {
             $bot->description = mb_substr(trim((string) $body->desc), 0, 200);
         }
-        foreach (['channels', 'intents', 'contexts', 'evals'] as $field) {
+        foreach (['channels', 'contexts', 'evals'] as $field) {
             if (property_exists($body, $field)) {
-                if (! is_array($body->{$field})) {
-                    $this->failWith($field, ["{$field} 는 배열이어야 합니다."]);
-                }
-                $bot->{$field} = $this->toArray($body->{$field});
+                $bot->{$field} = $this->listFrom($body, $field);
             }
         }
+        $this->applyNlu($bot, $body);
         if (property_exists($body, 'settings')) {
             $bot->settings = $this->settingsFrom($body);
         }
         $bot->save();
 
         return new BotResource($bot->fresh());
+    }
+
+    /** [학습] — 지금 있는 예시 문장을 모두 추론에 쓰도록 표시하고 학습 시각을 남긴다. 챗봇 페이지에는 학습된 예시만 나간다. */
+    public function train(Bot $bot): BotResource
+    {
+        $bot->intents = BotNlu::train($bot->intents ?? []);
+        $bot->nlu = [...BotNlu::thresholds($bot->nlu), 'trainedAt' => now()->toIso8601String()];
+        $bot->save();
+
+        return new BotResource($bot->fresh());
+    }
+
+    /**
+     * 인텐트 · 엔터티 · 추론 기준을 검사해서 봇에 넣는다. 둘은 서로 물려 있어(슬롯 → 엔터티) 하나만 보내도 다른 쪽의 저장된 값과 맞춰 본다.
+     */
+    private function applyNlu(Bot $bot, object $body): void
+    {
+        $sentIntents = property_exists($body, 'intents');
+        $sentEntities = property_exists($body, 'entities');
+        if ($sentIntents || $sentEntities) {
+            $entities = $sentEntities ? BotNlu::normalizeEntities($this->listFrom($body, 'entities')) : BotNlu::normalizeEntities($bot->entities ?? []);
+            $intents = $sentIntents ? BotNlu::normalizeIntents($this->listFrom($body, 'intents'), $bot->intents ?? []) : BotNlu::fromStored($bot->intents ?? []);
+            if ($sentEntities) {
+                $this->failIfAny('entities', BotNlu::entityErrors($entities));
+                $bot->entities = $entities;
+            }
+            $this->failIfAny($sentIntents ? 'intents' : 'entities', BotNlu::intentErrors($intents, $entities));
+            if ($sentIntents) {
+                $this->failIfAny('intents', $this->removedIntentErrors($bot, array_column($intents, 'name')));
+                $bot->intents = $intents;
+            }
+        }
+        if (property_exists($body, 'nlu')) {
+            $nlu = is_object($body->nlu) ? $this->toArray($body->nlu) : [];
+            $this->failIfAny('nlu', BotNlu::thresholdErrors($nlu));
+            $bot->nlu = [...BotNlu::thresholds($bot->nlu), 'ok' => round((float) $nlu['ok'], 2), 'ask' => round((float) $nlu['ask'], 2)];
+        }
+    }
+
+    /**
+     * 시나리오가 시작 인텐트로 쓰고 있는 인텐트는 지울 수 없다.
+     *
+     * @param  list<string>  $keptNames
+     * @return list<string>
+     */
+    private function removedIntentErrors(Bot $bot, array $keptNames): array
+    {
+        $removed = array_diff(array_column(BotNlu::fromStored($bot->intents ?? []), 'name'), $keptNames);
+        $errors = [];
+        foreach ($removed as $name) {
+            $users = $bot->flows->filter(fn (Flow $flow): bool => $flow->kind === '일반' && GraphValidator::startIntent($flow->graph) === $name)->pluck('name')->all();
+            if ($users !== []) {
+                $errors[] = "「{$name}」 인텐트로 시작하는 시나리오가 있어 지울 수 없습니다: ".implode(', ', $users);
+            }
+        }
+
+        return $errors;
+    }
+
+    /** @return list<mixed> */
+    private function listFrom(object $body, string $field): array
+    {
+        if (! is_array($body->{$field})) {
+            $this->failWith($field, ["{$field} 는 배열이어야 합니다."]);
+        }
+
+        return $this->toArray($body->{$field});
+    }
+
+    /** @param  list<string>  $errors */
+    private function failIfAny(string $field, array $errors): void
+    {
+        if ($errors !== []) {
+            $this->failWith($field, $errors);
+        }
     }
 
     /**
@@ -118,10 +198,7 @@ class BotController extends Controller
             $this->failWith('settings', ['settings 는 객체여야 합니다.']);
         }
         $settings = $this->toArray($body->settings);
-        $errors = BotSettings::errors($settings);
-        if ($errors !== []) {
-            $this->failWith('settings', $errors);
-        }
+        $this->failIfAny('settings', BotSettings::errors($settings));
 
         return array_intersect_key($settings, ['skin' => true, 'intro' => true]);
     }

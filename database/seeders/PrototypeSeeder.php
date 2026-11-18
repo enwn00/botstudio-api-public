@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * 화면 시안의 처음 데이터. data/prototype-seed.json 은 시안 HTML 의 seedBots() 결과를 그대로 뽑은 것이다.
+ * 처음 데이터(가상의 공유오피스 고객센터 봇). data/prototype-seed.json 을 그대로 넣는다 — 인텐트 예시 · 엔터티 · 모듈 「본인 확인」 포함.
  * 봇이 하나라도 있으면 건너뛴다(컨테이너가 시작할 때마다 부르므로).
  */
 class PrototypeSeeder extends Seeder
@@ -29,6 +29,8 @@ class PrototypeSeeder extends Seeder
                 'channels' => $this->toArray($data->channels),
                 'created_on' => $data->created ?? null,
                 'intents' => $this->toArray($data->intents),
+                'entities' => $this->toArray($data->entities ?? []),
+                'nlu' => isset($data->nlu) ? $this->toArray($data->nlu) : null,
                 'contexts' => $this->toArray($data->contexts),
                 'evals' => $this->toArray($data->evals),
                 'settings' => isset($data->settings) ? $this->toArray($data->settings) : null,

@@ -12,6 +12,18 @@ final class GraphValidator
 
     public const PARTS = ['member_find', 'reservation_list', 'reservation_change'];
 
+    /** 그래프의 시작 노드가 가리키는 인텐트 이름(없으면 빈 문자열). */
+    public static function startIntent(mixed $graph): string
+    {
+        foreach (is_object($graph) && is_array($graph->nodes ?? null) ? $graph->nodes : [] as $node) {
+            if (is_object($node) && ($node->type ?? '') === 'start') {
+                return (string) ($node->cfg->intent ?? '');
+            }
+        }
+
+        return '';
+    }
+
     /** @return list<string> 저장을 막는 구조 오류 */
     public static function structureErrors(mixed $graph): array
     {

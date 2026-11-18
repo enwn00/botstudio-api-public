@@ -35,7 +35,7 @@ class ChatApiTest extends TestCase
 
         $data = $this->getJson("/api/chat/v1/bots/{$bot->id}")->assertOk()->json('data');
 
-        $this->assertSame(['id', 'name', 'channels', 'skin', 'intro', 'intents', 'flows'], array_keys($data));
+        $this->assertSame(['id', 'name', 'channels', 'skin', 'intro', 'intents', 'entities', 'nlu', 'flows'], array_keys($data));
     }
 
     public function test_chat_bot_falls_back_to_default_skin_and_intro(): void

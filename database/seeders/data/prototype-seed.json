@@ -11,28 +11,191 @@
     "intents": [
       {
         "name": "예약 변경",
-        "keys": [
-          "예약 변경",
-          "예약 바꾸",
-          "시간 변경",
-          "예약을 바꾸"
-        ]
+        "desc": "이미 한 회의실 예약의 날짜 · 시간을 바꾸려는 말",
+        "examples": [
+          {
+            "text": "예약 바꾸고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "예약 변경할게요",
+            "trained": true
+          },
+          {
+            "text": "회의실 시간 변경할래요",
+            "trained": true
+          },
+          {
+            "text": "예약한 시간을 바꾸고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "강남점 회의실 예약 변경하고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "내일 예약을 다른 시간으로 바꿔 주세요",
+            "trained": true
+          },
+          {
+            "text": "예약 변경은 어떻게 해요",
+            "trained": true
+          },
+          {
+            "text": "예약 날짜 옮기고 싶어요",
+            "trained": false
+          }
+        ],
+        "slots": [
+          {
+            "name": "branch",
+            "entity": "branch"
+          },
+          {
+            "name": "want_date",
+            "entity": "sys.date"
+          }
+        ],
+        "answer": ""
       },
       {
         "name": "환불 요청",
-        "keys": [
-          "환불받",
-          "환불해",
-          "결제 취소"
-        ]
+        "desc": "결제한 이용권 · 예약을 취소하고 돈을 돌려받으려는 말",
+        "examples": [
+          {
+            "text": "환불받고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "환불해 주세요",
+            "trained": true
+          },
+          {
+            "text": "결제 취소해 주세요",
+            "trained": true
+          },
+          {
+            "text": "월 정기권 환불하고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "결제한 거 취소하고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "이용권 환불 가능한가요",
+            "trained": true
+          }
+        ],
+        "slots": [
+          {
+            "name": "pass_type",
+            "entity": "pass_type"
+          }
+        ],
+        "answer": ""
       },
       {
         "name": "회의실 예약",
-        "keys": [
-          "회의실 예약",
-          "예약하고 싶",
-          "새로 예약"
-        ]
+        "desc": "회의실을 새로 예약하려는 말",
+        "examples": [
+          {
+            "text": "회의실 예약하고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "새로 예약할게요",
+            "trained": true
+          },
+          {
+            "text": "판교점 대회의실 예약할래요",
+            "trained": true
+          },
+          {
+            "text": "내일 오후 2시에 회의실 잡아 주세요",
+            "trained": true
+          },
+          {
+            "text": "8인실 예약 가능한가요",
+            "trained": true
+          },
+          {
+            "text": "회의실 잡고 싶어요",
+            "trained": true
+          }
+        ],
+        "slots": [
+          {
+            "name": "branch",
+            "entity": "branch"
+          },
+          {
+            "name": "room_type",
+            "entity": "room_type"
+          },
+          {
+            "name": "want_date",
+            "entity": "sys.date"
+          },
+          {
+            "name": "want_time",
+            "entity": "sys.time"
+          }
+        ],
+        "answer": ""
+      },
+      {
+        "name": "이용 요금 문의",
+        "desc": "이용권 · 회의실 가격을 묻는 말 — 시나리오 없이 바로 답합니다",
+        "examples": [
+          {
+            "text": "요금이 얼마예요",
+            "trained": true
+          },
+          {
+            "text": "가격 알려 주세요",
+            "trained": true
+          },
+          {
+            "text": "1일권 얼마인가요",
+            "trained": true
+          },
+          {
+            "text": "회의실 이용료 궁금해요",
+            "trained": true
+          },
+          {
+            "text": "월 정기권 가격",
+            "trained": true
+          }
+        ],
+        "slots": [
+          {
+            "name": "pass_type",
+            "entity": "pass_type"
+          }
+        ],
+        "answer": "이용권은 1일권 2만 원, 시간권 시간당 4천 원, 월 정기권 35만 원이에요. 회의실은 크기에 따라 시간당 1만~3만 원이에요."
+      },
+      {
+        "name": "인사",
+        "desc": "대화를 여는 인사말",
+        "examples": [
+          {
+            "text": "안녕하세요",
+            "trained": true
+          },
+          {
+            "text": "안녕",
+            "trained": true
+          },
+          {
+            "text": "반가워요",
+            "trained": true
+          }
+        ],
+        "slots": [],
+        "answer": "안녕하세요! 예약 변경 · 환불 · 이용 안내를 도와드려요."
       }
     ],
     "contexts": [
@@ -90,6 +253,31 @@
         "name": "menu",
         "desc": "처음 고른 메뉴",
         "group": "대화"
+      },
+      {
+        "name": "branch",
+        "desc": "지점",
+        "group": "인텐트 슬롯"
+      },
+      {
+        "name": "room_type",
+        "desc": "회의실 종류",
+        "group": "인텐트 슬롯"
+      },
+      {
+        "name": "want_date",
+        "desc": "원하는 날짜",
+        "group": "인텐트 슬롯"
+      },
+      {
+        "name": "want_time",
+        "desc": "원하는 시간",
+        "group": "인텐트 슬롯"
+      },
+      {
+        "name": "pass_type",
+        "desc": "이용권",
+        "group": "인텐트 슬롯"
       }
     ],
     "flows": [
@@ -1688,6 +1876,14 @@
       [
         "회의실 예약하고 싶어요",
         "회의실 예약"
+      ],
+      [
+        "요금이 얼마예요",
+        "이용 요금 문의"
+      ],
+      [
+        "안녕하세요",
+        "인사"
       ]
     ],
     "evalRun": null,
@@ -1730,6 +1926,156 @@
           }
         ]
       }
+    },
+    "entities": [
+      {
+        "id": "branch",
+        "name": "지점",
+        "desc": "공유오피스 지점 이름",
+        "type": "list",
+        "values": [
+          {
+            "value": "강남점",
+            "synonyms": [
+              "강남",
+              "강남역점",
+              "테헤란로점"
+            ]
+          },
+          {
+            "value": "판교점",
+            "synonyms": [
+              "판교",
+              "판교역점"
+            ]
+          },
+          {
+            "value": "여의도점",
+            "synonyms": [
+              "여의도",
+              "IFC점"
+            ]
+          },
+          {
+            "value": "성수점",
+            "synonyms": [
+              "성수",
+              "서울숲점"
+            ]
+          }
+        ],
+        "pattern": ""
+      },
+      {
+        "id": "room_type",
+        "name": "회의실 종류",
+        "desc": "예약할 수 있는 공간 종류",
+        "type": "list",
+        "values": [
+          {
+            "value": "소회의실",
+            "synonyms": [
+              "4인실",
+              "소형 회의실",
+              "작은 방"
+            ]
+          },
+          {
+            "value": "중회의실",
+            "synonyms": [
+              "8인실",
+              "중형 회의실"
+            ]
+          },
+          {
+            "value": "대회의실",
+            "synonyms": [
+              "12인실",
+              "세미나실",
+              "큰 방"
+            ]
+          },
+          {
+            "value": "라운지",
+            "synonyms": [
+              "라운지 B",
+              "오픈 라운지"
+            ]
+          }
+        ],
+        "pattern": ""
+      },
+      {
+        "id": "member_kind",
+        "name": "회원 유형",
+        "desc": "개인 회원인지 법인 회원인지",
+        "type": "list",
+        "values": [
+          {
+            "value": "개인",
+            "synonyms": [
+              "개인 회원",
+              "개인회원",
+              "혼자"
+            ]
+          },
+          {
+            "value": "법인",
+            "synonyms": [
+              "법인 회원",
+              "사업자",
+              "회사",
+              "기업"
+            ]
+          }
+        ],
+        "pattern": ""
+      },
+      {
+        "id": "pass_type",
+        "name": "이용권",
+        "desc": "판매 중인 이용권 종류",
+        "type": "list",
+        "values": [
+          {
+            "value": "1일권",
+            "synonyms": [
+              "하루 이용권",
+              "일일권",
+              "데이패스"
+            ]
+          },
+          {
+            "value": "시간권",
+            "synonyms": [
+              "시간제",
+              "시간 이용권"
+            ]
+          },
+          {
+            "value": "월 정기권",
+            "synonyms": [
+              "정기권",
+              "월권",
+              "한 달 이용권"
+            ]
+          }
+        ],
+        "pattern": ""
+      },
+      {
+        "id": "reservation_no",
+        "name": "예약번호",
+        "desc": "R-연월-일련번호 모양의 예약번호 (예: R-2611-0031)",
+        "type": "regex",
+        "values": [],
+        "pattern": "R-\\d{4}-\\d{4}"
+      }
+    ],
+    "nlu": {
+      "ok": 0.6,
+      "ask": 0.4,
+      "trainedAt": "2026-11-10T17:40:00+09:00"
     }
   },
   {
@@ -2111,6 +2457,7 @@
     ],
     "history": [],
     "evals": [],
-    "evalRun": null
+    "evalRun": null,
+    "entities": []
   }
 ]

@@ -22,7 +22,8 @@ class BotFactory extends Factory
             'description' => '',
             'channels' => ['웹 채팅'],
             'created_on' => now()->toDateString(),
-            'intents' => [['name' => '예약 변경', 'keys' => ['예약 변경']]],
+            'intents' => [['name' => '예약 변경', 'desc' => '', 'examples' => [['text' => '예약 변경할게요', 'trained' => true]], 'slots' => [], 'answer' => '']],
+            'entities' => [],
             'contexts' => [],
             'evals' => [],
         ];
