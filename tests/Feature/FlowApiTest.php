@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Bot;
 use App\Models\Flow;
+use Database\Seeders\PrototypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -17,6 +18,28 @@ class FlowApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.ok', true)
             ->assertJsonPath('data.php', PHP_VERSION);
+    }
+
+    public function test_bot_list_returns_prototype_seed(): void
+    {
+        $this->seed(PrototypeSeeder::class);
+
+        $response = $this->getJson('/api/v1/bots')->assertOk()->assertJsonCount(2, 'data');
+
+        $change = collect($response->json('data.0.flows'))->firstWhere('id', 'f_change');
+        $this->assertSame('예약 변경', $change['name']);
+        $this->assertCount(15, $change['graph']['nodes']);
+        $this->assertSame(2, $change['live']['ver']);
+        $this->assertSame('11/10 18:20', $change['live']['at']);
+        $this->assertSame('예약 변경', $response->json('data.0.history.0.flow'));
+    }
+
+    public function test_seeder_does_not_run_twice(): void
+    {
+        $this->seed(PrototypeSeeder::class);
+        $this->seed(PrototypeSeeder::class);
+
+        $this->assertSame(2, Bot::count());
     }
 
     public function test_saving_draft_keeps_empty_objects(): void

@@ -1,5 +1,5 @@
 #!/bin/sh
-# backend 컨테이너 시작 준비: 의존성 → .env → 키 → 마이그레이션
+# backend 컨테이너 시작 준비: 의존성 → .env → 키 → 마이그레이션 → 시안 데이터(비어 있을 때만)
 set -e
 cd /var/www/html
 rm -f /tmp/backend-ready
@@ -33,6 +33,7 @@ if ! grep -q '^APP_KEY=base64' .env; then
 fi
 
 php artisan migrate --force --no-interaction
+php artisan db:seed --class=PrototypeSeeder --force --no-interaction
 
 touch /tmp/backend-ready
 exec "$@"
