@@ -31,6 +31,7 @@ class PrototypeSeeder extends Seeder
                 'intents' => $this->toArray($data->intents),
                 'contexts' => $this->toArray($data->contexts),
                 'evals' => $this->toArray($data->evals),
+                'settings' => isset($data->settings) ? $this->toArray($data->settings) : null,
             ]);
             foreach ($data->flows as $position => $flowData) {
                 $flow = new Flow([

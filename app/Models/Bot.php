@@ -16,7 +16,7 @@ class Bot extends Model
 
     protected $keyType = 'string';
 
-    protected $fillable = ['id', 'name', 'description', 'channels', 'created_on', 'intents', 'contexts', 'evals'];
+    protected $fillable = ['id', 'name', 'description', 'channels', 'created_on', 'intents', 'contexts', 'evals', 'settings'];
 
     protected function casts(): array
     {
@@ -25,6 +25,7 @@ class Bot extends Model
             'intents' => 'array',
             'contexts' => 'array',
             'evals' => 'array',
+            'settings' => 'array',
             'created_on' => 'date',
         ];
     }

@@ -1690,7 +1690,47 @@
         "회의실 예약"
       ]
     ],
-    "evalRun": null
+    "evalRun": null,
+    "settings": {
+      "intro": {
+        "use": true,
+        "greeting": "안녕하세요.\n공유오피스 고객센터\n상담 챗봇이에요.",
+        "highlight": "공유오피스 고객센터",
+        "sub": "예약 변경부터 이용 안내까지\n제가 도와드릴게요.",
+        "menus": [
+          {
+            "label": "예약 변경",
+            "say": "예약 바꾸고 싶어요",
+            "icon": "calendar"
+          },
+          {
+            "label": "이용 안내",
+            "say": "주차 되나요?",
+            "icon": "info"
+          },
+          {
+            "label": "취소 · 환불 규정",
+            "say": "취소 수수료 있어요?",
+            "icon": "receipt"
+          },
+          {
+            "label": "회의실 요금",
+            "say": "회의실 요금이 얼마예요?",
+            "icon": "price"
+          },
+          {
+            "label": "운영 시간",
+            "say": "운영 시간 알려줘",
+            "icon": "clock"
+          },
+          {
+            "label": "상담사 연결",
+            "say": "상담사 연결해 주세요",
+            "icon": "headset"
+          }
+        ]
+      }
+    }
   },
   {
     "id": "b2",

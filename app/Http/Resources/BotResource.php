@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Bot;
+use App\Support\BotSettings;
 use App\Support\DisplayTime;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -15,7 +16,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class BotResource extends JsonResource
 {
     /**
-     * @return array{id: string, name: string, desc: string, channels: list<string>, created: ?string, intents: array, contexts: array, evals: array, flows: mixed, history: list<array{flow: string, ver: int, at: string, memo: string}>}
+     * @return array{id: string, name: string, desc: string, channels: list<string>, created: ?string, intents: array, contexts: array, evals: array, settings: array{skin: array<string, mixed>, intro: array<string, mixed>}, flows: mixed, history: list<array{flow: string, ver: int, at: string, memo: string}>}
      */
     public function toArray(Request $request): array
     {
@@ -30,6 +31,7 @@ class BotResource extends JsonResource
             'intents' => $this->intents ?? [],
             'contexts' => $this->contexts ?? [],
             'evals' => $this->evals ?? [],
+            'settings' => BotSettings::merged($this->name, $this->settings),
             'flows' => FlowResource::collection($this->flows),
             'history' => $this->publishes->map(fn ($publish): array => [
                 'flow' => $publish->flow_name,

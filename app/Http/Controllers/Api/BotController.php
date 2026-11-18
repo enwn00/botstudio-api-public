@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\BotResource;
 use App\Models\Bot;
 use App\Models\Flow;
+use App\Support\BotSettings;
 use App\Support\GraphValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,6 +50,7 @@ class BotController extends Controller
                 'intents' => $this->toArray($body->intents ?? []),
                 'contexts' => $this->toArray($body->contexts ?? []),
                 'evals' => $this->toArray($body->evals ?? []),
+                'settings' => $this->settingsFrom($body),
             ]);
             foreach (array_values($flows) as $position => $flow) {
                 $live = $flow->live ?? null;
@@ -72,7 +74,7 @@ class BotController extends Controller
         return (new BotResource($bot->fresh()))->response()->setStatusCode(201);
     }
 
-    /** 봇 설정(이름·설명·채널·인텐트·컨텍스트·평가 세트) 중 보낸 것만 바꾼다. */
+    /** 봇 설정(이름·설명·채널·인텐트·컨텍스트·평가 세트·챗봇 페이지 설정) 중 보낸 것만 바꾼다. */
     public function update(Request $request, Bot $bot): BotResource
     {
         $body = $this->jsonBody($request);
@@ -94,8 +96,33 @@ class BotController extends Controller
                 $bot->{$field} = $this->toArray($body->{$field});
             }
         }
+        if (property_exists($body, 'settings')) {
+            $bot->settings = $this->settingsFrom($body);
+        }
         $bot->save();
 
         return new BotResource($bot->fresh());
+    }
+
+    /**
+     * 챗봇 페이지 설정(스킨 · 인트로)을 검사해서 저장할 배열로 만든다. 보내지 않았으면 null(기본값 사용).
+     *
+     * @return array{skin?: array<string, mixed>, intro?: array<string, mixed>}|null
+     */
+    private function settingsFrom(object $body): ?array
+    {
+        if (! isset($body->settings)) {
+            return null;
+        }
+        if (! is_object($body->settings)) {
+            $this->failWith('settings', ['settings 는 객체여야 합니다.']);
+        }
+        $settings = $this->toArray($body->settings);
+        $errors = BotSettings::errors($settings);
+        if ($errors !== []) {
+            $this->failWith('settings', $errors);
+        }
+
+        return array_intersect_key($settings, ['skin' => true, 'intro' => true]);
     }
 }
