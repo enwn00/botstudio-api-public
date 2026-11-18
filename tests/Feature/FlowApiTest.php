@@ -1,0 +1,97 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Bot;
+use App\Models\Flow;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class FlowApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_health_reports_versions(): void
+    {
+        $this->getJson('/api/v1/health')
+            ->assertOk()
+            ->assertJsonPath('data.ok', true)
+            ->assertJsonPath('data.php', PHP_VERSION);
+    }
+
+    public function test_saving_draft_keeps_empty_objects(): void
+    {
+        $flow = Flow::factory()->create();
+        $graph = [
+            'nodes' => [
+                ['id' => 'n1', 'type' => 'start', 'title' => '시작', 'cfg' => ['intent' => '예약 변경'], 'x' => 0, 'y' => 0],
+                ['id' => 'n2', 'type' => 'tool', 'title' => '도구', 'cfg' => ['part' => '', 'inputs' => new \stdClass], 'x' => 260, 'y' => 0],
+            ],
+            'edges' => [['id' => 'e1', 'from' => 'n1', 'port' => '다음', 'to' => 'n2']],
+        ];
+
+        $this->putJson("/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}", ['graph' => $graph])->assertOk();
+
+        $content = $this->getJson('/api/v1/bots')->assertOk()->getContent();
+        $this->assertStringContainsString('"inputs":{}', $content);
+        $this->assertStringNotContainsString('"inputs":[]', $content);
+    }
+
+    public function test_saving_rejects_graph_without_single_start(): void
+    {
+        $flow = Flow::factory()->create();
+        $start = ['type' => 'start', 'title' => '시작', 'cfg' => ['intent' => '예약 변경'], 'x' => 0, 'y' => 0];
+
+        $this->putJson("/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}", [
+            'graph' => ['nodes' => [['id' => 'a'] + $start, ['id' => 'b'] + $start], 'edges' => []],
+        ])->assertUnprocessable()->assertJsonFragment(['시작 노드는 정확히 하나여야 합니다.']);
+    }
+
+    public function test_publish_adds_version_and_history_without_touching_previous_draft(): void
+    {
+        $flow = Flow::factory()->create();
+        $url = "/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}/publish";
+
+        $this->postJson($url, ['memo' => '첫 공개'])->assertOk()->assertJsonPath('data.flow.live.ver', 1);
+        $this->postJson($url, ['memo' => '두 번째'])->assertOk()->assertJsonPath('data.flow.live.ver', 2);
+
+        $this->getJson('/api/v1/bots')
+            ->assertJsonPath('data.0.history.0.memo', '두 번째')
+            ->assertJsonPath('data.0.history.1.memo', '첫 공개');
+    }
+
+    public function test_publish_rejects_tool_without_part(): void
+    {
+        $flow = Flow::factory()->create();
+        $graph = [
+            'nodes' => [
+                ['id' => 'n1', 'type' => 'start', 'title' => '시작', 'cfg' => ['intent' => '예약 변경'], 'x' => 0, 'y' => 0],
+                ['id' => 'n2', 'type' => 'tool', 'title' => '결제 취소', 'cfg' => ['part' => '', 'inputs' => new \stdClass], 'x' => 260, 'y' => 0],
+            ],
+            'edges' => [],
+        ];
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}/publish", ['graph' => $graph])
+            ->assertUnprocessable()
+            ->assertJsonFragment(['「결제 취소」: 부품이 없습니다']);
+        $this->assertNull($flow->fresh()->live_version);
+    }
+
+    public function test_system_flow_cannot_be_deleted(): void
+    {
+        $flow = Flow::factory()->system('폴백')->create();
+
+        $this->deleteJson("/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}")->assertUnprocessable();
+        $this->assertModelExists($flow);
+    }
+
+    public function test_creating_flow_validates_key_and_keeps_bot_scope(): void
+    {
+        $bot = Bot::factory()->create();
+        $payload = ['id' => 'f_new', 'name' => '새 흐름', 'kind' => '일반', 'active' => true, 'graph' => ['nodes' => [['id' => 'n1', 'type' => 'start', 'title' => '시작', 'cfg' => ['intent' => ''], 'x' => 0, 'y' => 0]], 'edges' => []]];
+
+        $this->postJson("/api/v1/bots/{$bot->id}/flows", ['id' => '한글키'] + $payload)->assertUnprocessable();
+        $this->postJson("/api/v1/bots/{$bot->id}/flows", $payload)->assertCreated()->assertJsonPath('data.id', 'f_new');
+        $this->postJson("/api/v1/bots/{$bot->id}/flows", $payload)->assertUnprocessable();
+    }
+}

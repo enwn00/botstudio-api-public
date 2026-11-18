@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Api\Concerns\ReadsJsonBody;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\FlowResource;
+use App\Models\Bot;
+use App\Models\Flow;
+use App\Models\FlowPublish;
+use App\Support\DisplayTime;
+use App\Support\GraphValidator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class FlowController extends Controller
+{
+    use ReadsJsonBody;
+
+    private const KEY_PATTERN = '/^[A-Za-z0-9_]{1,40}$/';
+
+    public function store(Request $request, Bot $bot): JsonResponse
+    {
+        $body = $this->jsonBody($request);
+        $key = (string) ($body->id ?? '');
+        if (! preg_match(self::KEY_PATTERN, $key)) {
+            $this->failWith('id', ['흐름 키는 영문·숫자·밑줄 1~40자입니다.']);
+        }
+        if ($bot->flows()->where('flow_key', $key)->exists()) {
+            $this->failWith('id', ['이미 있는 흐름 키입니다.']);
+        }
+        $name = $this->validName($body->name ?? '');
+        $errors = GraphValidator::structureErrors($body->graph ?? null);
+        if ($errors !== []) {
+            $this->failWith('graph', $errors);
+        }
+
+        $flow = Flow::create([
+            'bot_id' => $bot->id,
+            'flow_key' => $key,
+            'name' => $name,
+            'kind' => in_array($body->kind ?? '', Flow::KINDS, true) ? $body->kind : '일반',
+            'active' => (bool) ($body->active ?? true),
+            'graph' => $body->graph,
+            'position' => (int) $bot->flows()->max('position') + 1,
+        ]);
+
+        return (new FlowResource($flow))->response()->setStatusCode(201);
+    }
+
+    /** [저장] — 초안 그래프와 이름·사용 여부를 바꾼다. 운영 버전(live)은 그대로다. */
+    public function update(Request $request, Bot $bot, string $flowKey): FlowResource
+    {
+        $flow = $this->findFlow($bot, $flowKey);
+        $body = $this->jsonBody($request);
+        if (property_exists($body, 'name')) {
+            $flow->name = $this->validName($body->name);
+        }
+        if (property_exists($body, 'active')) {
+            $flow->active = (bool) $body->active;
+        }
+        if (property_exists($body, 'graph')) {
+            $errors = GraphValidator::structureErrors($body->graph);
+            if ($errors !== []) {
+                $this->failWith('graph', $errors);
+            }
+            $flow->graph = $body->graph;
+        }
+        $flow->save();
+
+        return new FlowResource($flow);
+    }
+
+    public function destroy(Bot $bot, string $flowKey): JsonResponse
+    {
+        $flow = $this->findFlow($bot, $flowKey);
+        if (in_array($flow->kind, Flow::SYSTEM_KINDS, true)) {
+            $this->failWith('kind', ['시스템 흐름은 지울 수 없습니다.']);
+        }
+        $flow->delete();
+
+        return response()->json(['data' => ['deleted' => $flowKey]]);
+    }
+
+    /** [공개] — 보낸 그래프가 있으면 먼저 저장하고, 서버 검사를 통과하면 새 운영 버전을 만든다(덮어쓰지 않고 번호를 올린다). */
+    public function publish(Request $request, Bot $bot, string $flowKey): JsonResponse
+    {
+        $flow = $this->findFlow($bot, $flowKey);
+        $body = $this->jsonBody($request);
+        $graph = property_exists($body, 'graph') ? $body->graph : $flow->graph;
+        $flowKeys = $bot->flows()->pluck('flow_key')->all();
+        $errors = GraphValidator::publishErrors((object) $graph, $flowKeys, $flow->flow_key, $flow->kind);
+        if ($errors !== []) {
+            $this->failWith('graph', $errors);
+        }
+        $memo = mb_substr(trim((string) ($body->memo ?? '')), 0, 200);
+
+        $publish = DB::transaction(function () use ($bot, $flow, $graph, $memo) {
+            $version = ($flow->live_version ?? 0) + 1;
+            $flow->graph = $graph;
+            $flow->live_graph = $graph;
+            $flow->live_version = $version;
+            $flow->live_at = now();
+            $flow->save();
+
+            return FlowPublish::create([
+                'bot_id' => $bot->id,
+                'flow_key' => $flow->flow_key,
+                'flow_name' => $flow->name,
+                'version' => $version,
+                'memo' => $memo,
+                'published_at' => now(),
+            ]);
+        });
+
+        return response()->json(['data' => [
+            'flow' => (new FlowResource($flow->fresh()))->resolve(),
+            'publish' => ['flow' => $publish->flow_name, 'ver' => $publish->version, 'at' => DisplayTime::short($publish->published_at), 'memo' => $publish->memo],
+        ]]);
+    }
+
+    private function findFlow(Bot $bot, string $flowKey): Flow
+    {
+        return $bot->flows()->where('flow_key', $flowKey)->firstOrFail();
+    }
+
+    private function validName(mixed $name): string
+    {
+        $name = trim((string) $name);
+        if ($name === '' || mb_strlen($name) > 80) {
+            $this->failWith('name', ['흐름 이름은 1~80자로 넣어 주세요.']);
+        }
+
+        return $name;
+    }
+}
