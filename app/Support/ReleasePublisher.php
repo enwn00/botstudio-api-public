@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Bot;
 use App\Models\BotRelease;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -71,6 +72,39 @@ final class ReleasePublisher
     }
 
     /**
+     * 설계 서비스에 더는 없는 봇을 실행 서비스에서 내린다(그 봇의 릴리스도 지운다). 지운 봇이 고객에게 계속 나가지 않게 한다.
+     * 실행 서비스가 가진 봇 목록과 견줘서 하므로, 이번에 실패해도 다음에 부를 때 다시 맞춰진다.
+     * 봇이 하나도 없을 때는 아무것도 하지 않는다(처음 데이터를 넣기 전이나 장애 때 전부 내리는 일을 막는다).
+     *
+     * @return list<string> 이번에 내린 봇
+     */
+    public function withdrawRemoved(): array
+    {
+        $existing = Bot::query()->pluck('id')->all();
+        $url = rtrim((string) config('services.runtime.url'), '/');
+        if ($existing === [] || $url === '') {
+            return [];
+        }
+        // 지운 봇의 못 보낸 릴리스가 나중에 다시 나가지 않게 한다
+        BotRelease::query()->whereNotIn('bot_id', $existing)->delete();
+
+        $withdrawn = [];
+        try {
+            $held = $this->runtime()->get("{$url}/internal/bots");
+            foreach ($held->successful() ? (array) $held->json('bots', []) : [] as $bot) {
+                $botId = (string) ($bot['id'] ?? '');
+                if ($botId !== '' && ! in_array($botId, $existing, true) && $this->runtime()->delete("{$url}/internal/bots/{$botId}")->successful()) {
+                    $withdrawn[] = $botId;
+                }
+            }
+        } catch (ConnectionException $exception) {
+            Log::warning('지운 봇을 대화 실행 서비스에서 내리지 못했습니다. 다음 전달 때 다시 맞춥니다.', ['error' => $exception->getMessage()]);
+        }
+
+        return $withdrawn;
+    }
+
+    /**
      * 관리자 화면에 보여 줄 상태.
      *
      * @return array{number: ?int, deliveredAt: string, pending: int, error: string}
@@ -99,10 +133,7 @@ final class ReleasePublisher
         }
 
         try {
-            $response = Http::withHeaders(['X-Internal-Secret' => (string) config('services.runtime.secret')])
-                ->connectTimeout(2)
-                ->timeout(5)
-                ->acceptJson()
+            $response = $this->runtime()
                 ->withBody(json_encode($release->snapshot, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'application/json')
                 ->put("{$url}/internal/bots/{$release->bot_id}/releases/{$release->number}");
         } catch (ConnectionException $exception) {
@@ -121,6 +152,12 @@ final class ReleasePublisher
         $release->update(['delivered_at' => now(), 'attempts' => $release->attempts + 1, 'last_error' => null]);
 
         return true;
+    }
+
+    /** 실행 서비스의 내부 API 를 부르는 요청 — 나눠 가진 비밀을 싣고, 오래 기다리지 않는다. */
+    private function runtime(): PendingRequest
+    {
+        return Http::withHeaders(['X-Internal-Secret' => (string) config('services.runtime.secret')])->connectTimeout(2)->timeout(5)->acceptJson();
     }
 
     private function failed(BotRelease $release, string $error): bool

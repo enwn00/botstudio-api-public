@@ -242,6 +242,46 @@ class ReleaseApiTest extends TestCase
         $this->assertSame(1, BotRelease::query()->pending()->count());
     }
 
+    public function test_deliver_command_takes_down_bots_that_no_longer_exist(): void
+    {
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => self::SECRET]);
+        Http::fake([
+            'runtime.test/internal/bots' => Http::response(['bots' => [['id' => 'b1', 'release' => 3], ['id' => 'gone', 'release' => 1]]]),
+            'runtime.test/*' => Http::response(['removed' => true]),
+        ]);
+        Bot::factory()->create(['id' => 'b1']);
+        BotRelease::factory()->delivered()->create(['bot_id' => 'b1', 'number' => 3]);
+        BotRelease::factory()->create(['bot_id' => 'gone', 'number' => 2]);
+
+        $this->artisan('releases:deliver')->expectsOutput('지운 봇을 내림: gone')->assertSuccessful()->run();
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && $request->url() === 'http://runtime.test/internal/bots/gone' && $request->hasHeader('X-Internal-Secret', self::SECRET));
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'DELETE' && str_ends_with($request->url(), '/internal/bots/b1'));
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'PUT' && str_contains($request->url(), '/internal/bots/gone/'));
+        $this->assertSame(0, BotRelease::query()->where('bot_id', 'gone')->count(), '지운 봇의 못 보낸 릴리스는 다시 나가지 않게 지운다');
+    }
+
+    public function test_nothing_is_taken_down_while_there_are_no_bots_at_all(): void
+    {
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => self::SECRET]);
+        Http::fake(['runtime.test/*' => Http::response(['bots' => [['id' => 'b1', 'release' => 3]]])]);
+
+        $withdrawn = app(ReleasePublisher::class)->withdrawRemoved();
+
+        $this->assertSame([], $withdrawn);
+        Http::assertNothingSent();
+    }
+
+    public function test_taking_down_removed_bots_waits_for_next_time_while_the_runtime_is_down(): void
+    {
+        $this->runtimeIsDown();
+        Bot::factory()->create(['id' => 'b1']);
+
+        $withdrawn = app(ReleasePublisher::class)->withdrawRemoved();
+
+        $this->assertSame([], $withdrawn);
+    }
+
     public function test_release_status_returns_404_for_an_unknown_bot(): void
     {
         $response = $this->getJson('/api/v1/bots/nobody/release');

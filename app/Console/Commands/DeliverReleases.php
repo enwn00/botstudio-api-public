@@ -10,7 +10,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('releases:deliver {--sync : 릴리스가 없거나 내용이 달라진 봇은 새 릴리스를 먼저 만든다} {--latest : 봇마다 마지막 릴리스를 다시 보낸다(실행 서비스의 저장소를 비웠을 때)}')]
-#[Description('대화 실행 서비스에 못 보낸 릴리스를 다시 보낸다')]
+#[Description('대화 실행 서비스에 못 보낸 릴리스를 다시 보내고, 지운 봇을 내린다')]
 class DeliverReleases extends Command
 {
     public function handle(ReleasePublisher $releases): int
@@ -18,6 +18,11 @@ class DeliverReleases extends Command
         if ($this->option('latest')) {
             $latestIds = BotRelease::query()->selectRaw('MAX(id) as id')->groupBy('bot_id')->pluck('id');
             BotRelease::query()->whereIn('id', $latestIds)->update(['delivered_at' => null]);
+        }
+        // 지운 봇부터 내린다 — 그 봇의 못 보낸 릴리스가 아래에서 다시 나가지 않게
+        $withdrawn = $releases->withdrawRemoved();
+        if ($withdrawn !== []) {
+            $this->info('지운 봇을 내림: '.implode(', ', $withdrawn));
         }
         $deliveredBefore = BotRelease::query()->whereNotNull('delivered_at')->count();
         if ($this->option('sync')) {
