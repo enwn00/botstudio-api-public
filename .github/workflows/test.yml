@@ -1,0 +1,33 @@
+# 설계 서비스 검사 — main 에 올리거나 PR 을 열 때 코드 모양(pint)과 테스트를 돌린다.
+# 테스트는 phpunit.xml 이 SQLite 메모리 DB 를 쓰게 하고 대화 실행 서비스로 보내지 않게 막으므로, DB · 다른 서비스 없이 돈다.
+name: 검사
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, pdo_sqlite
+          coverage: none
+
+      - name: 의존성 설치
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: 앱 열쇠 만들기
+        run: cp .env.example .env && php artisan key:generate --no-interaction
+
+      - name: 코드 모양(pint)
+        run: vendor/bin/pint --test
+
+      - name: 테스트
+        run: php artisan test --compact
