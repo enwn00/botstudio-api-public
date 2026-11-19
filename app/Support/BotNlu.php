@@ -259,7 +259,18 @@ final class BotNlu
             return ["{$label}: 정규식을 1~200자로 넣어 주세요."];
         }
 
-        return @preg_match('/'.str_replace('/', '\/', $pattern).'/u', '') === false ? ["{$label}: 정규식을 읽을 수 없습니다."] : [];
+        return self::compiles($pattern) ? [] : ["{$label}: 정규식을 읽을 수 없습니다."];
+    }
+
+    /** 정규식을 읽을 수 있는가. 읽지 못할 때 PHP 가 내는 경고는 삼킨다(결과만 본다). */
+    private static function compiles(string $pattern): bool
+    {
+        set_error_handler(static fn (): bool => true);
+        try {
+            return preg_match('/'.str_replace('/', '\/', $pattern).'/u', '') !== false;
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**
