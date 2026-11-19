@@ -110,6 +110,34 @@ class FlowApiTest extends TestCase
         $this->assertNull($flow->fresh()->live_version);
     }
 
+    public function test_unknown_flow_returns_404_with_a_readable_message(): void
+    {
+        $bot = Bot::factory()->create();
+
+        $response = $this->deleteJson("/api/v1/bots/{$bot->id}/flows/nope");
+
+        $response->assertNotFound()->assertExactJson(['message' => '요청한 것을 찾을 수 없습니다.']);
+    }
+
+    public function test_validation_message_says_how_many_more_errors_there_are_in_korean(): void
+    {
+        $flow = Flow::factory()->create();
+        $graph = [
+            'nodes' => [
+                ['id' => 'n1', 'type' => 'start', 'title' => '시작', 'cfg' => ['intent' => '예약 변경'], 'x' => 0, 'y' => 0],
+                ['id' => 'n2', 'type' => 'tool', 'title' => '결제 취소', 'cfg' => ['part' => '', 'inputs' => new \stdClass], 'x' => 260, 'y' => 0],
+                ['id' => 'n3', 'type' => 'tool', 'title' => '환불 접수', 'cfg' => ['part' => '', 'inputs' => new \stdClass], 'x' => 520, 'y' => 0],
+            ],
+            'edges' => [],
+        ];
+
+        $response = $this->postJson("/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}/publish", ['graph' => $graph]);
+
+        $response->assertUnprocessable()
+            ->assertJsonPath('message', '「결제 취소」: API 도구가 없습니다 (외 1건)')
+            ->assertJsonPath('errors.graph.1', '「환불 접수」: API 도구가 없습니다');
+    }
+
     public function test_system_flow_cannot_be_deleted(): void
     {
         $flow = Flow::factory()->system('폴백')->create();
