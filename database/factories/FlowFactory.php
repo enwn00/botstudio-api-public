@@ -63,6 +63,22 @@ class FlowFactory extends Factory
         ];
     }
 
+    /**
+     * API 도구 노드 하나가 있는 시나리오 그래프.
+     *
+     * @param  array<string, string>  $inputs  입력 이름 → 넣을 변수
+     */
+    public static function toolGraph(string $part, array $inputs, string $intent = '예약 변경'): object
+    {
+        return (object) [
+            'nodes' => [
+                (object) ['id' => 'n1', 'type' => 'start', 'title' => '시작', 'cfg' => (object) ['intent' => $intent], 'x' => 40, 'y' => 60],
+                (object) ['id' => 'n2', 'type' => 'tool', 'title' => '예약 내역 조회', 'cfg' => (object) ['part' => $part, 'inputs' => (object) $inputs], 'x' => 300, 'y' => 60],
+            ],
+            'edges' => [(object) ['id' => 'e1', 'from' => 'n1', 'port' => '다음', 'to' => 'n2']],
+        ];
+    }
+
     /** 다른 시나리오가 불러 쓰는 모듈. */
     public function module(): static
     {

@@ -6,13 +6,18 @@ use App\Models\Flow;
 
 /**
  * 서버가 다시 보는 그래프 검사(저장·공개 공통). 화면 검사(관리자 페이지의 rules.ts)는 안내용이고, 여기서 막은 것은 저장되지 않는다.
- * 구조·연결과, 챗봇 페이지에서 대화가 깨지는 것(없는 도구·없는 인텐트·공개 안 된 모듈·돌고 도는 호출)만 본다.
+ * 구조·연결과, 고객 대화가 깨지는 것(없는 도구·빈 필수 입력·없는 인텐트·공개 안 된 모듈·돌고 도는 호출)만 본다.
  */
 final class GraphValidator
 {
     public const TYPES = ['start', 'message', 'choice', 'form', 'list', 'condition', 'set', 'jump', 'end', 'tool', 'handoff', 'doc', 'module'];
 
-    public const PARTS = ['member_find', 'reservation_list', 'reservation_change'];
+    /** API 도구와 그 필수 입력 이름. 화면의 catalog.ts(PARTS)와 같다. */
+    public const PARTS = [
+        'member_find' => ['회원 유형'],
+        'reservation_list' => ['회원번호'],
+        'reservation_change' => ['예약번호', '바꿀 이용일시'],
+    ];
 
     /** 그래프의 시작 노드가 가리키는 인텐트 이름(없으면 빈 문자열). */
     public static function startIntent(mixed $graph): string
@@ -114,8 +119,18 @@ final class GraphValidator
                     $errors[] = "{$title}: 「{$intent}」 인텐트가 없습니다";
                 }
             }
-            if ($node->type === 'tool' && ! in_array($cfg->part ?? '', self::PARTS, true)) {
-                $errors[] = "{$title}: API 도구가 없습니다";
+            if ($node->type === 'tool') {
+                $required = self::PARTS[(string) ($cfg->part ?? '')] ?? null;
+                if ($required === null) {
+                    $errors[] = "{$title}: API 도구가 없습니다";
+                } else {
+                    $inputs = (array) ($cfg->inputs ?? []);
+                    foreach ($required as $label) {
+                        if (trim((string) ($inputs[$label] ?? '')) === '') {
+                            $errors[] = "{$title}: 필수 입력 「{$label}」에 넣을 변수가 연결되지 않았습니다";
+                        }
+                    }
+                }
             }
             if ($node->type === 'jump') {
                 $target = $byKey[(string) ($cfg->flow ?? '')] ?? null;
