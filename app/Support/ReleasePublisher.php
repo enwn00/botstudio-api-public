@@ -7,6 +7,7 @@ use App\Models\BotRelease;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * 릴리스를 만들고 대화 실행 서비스에 보낸다.
@@ -105,7 +106,10 @@ final class ReleasePublisher
                 ->withBody(json_encode($release->snapshot, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'application/json')
                 ->put("{$url}/internal/bots/{$release->bot_id}/releases/{$release->number}");
         } catch (ConnectionException $exception) {
-            return $this->failed($release, '대화 실행 서비스에 연결하지 못했습니다: '.$exception->getMessage());
+            // 관리자 화면에는 사람이 읽을 문장만 남기고, 기술 오류 원문은 로그에 둔다
+            Log::warning('릴리스를 대화 실행 서비스에 보내지 못했습니다.', ['bot' => $release->bot_id, 'release' => $release->number, 'error' => $exception->getMessage()]);
+
+            return $this->failed($release, '대화 실행 서비스가 응답하지 않습니다. 서비스가 떠 있는지 확인한 뒤 다시 보내 주세요.');
         }
 
         if (! $response->successful()) {

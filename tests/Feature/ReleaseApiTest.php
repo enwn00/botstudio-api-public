@@ -157,7 +157,7 @@ class ReleaseApiTest extends TestCase
             ->assertJsonPath('data.number', 1)
             ->assertJsonPath('data.pending', 1)
             ->assertJsonPath('data.deliveredAt', '')
-            ->assertJsonPath('data.error', '대화 실행 서비스에 연결하지 못했습니다: Connection refused');
+            ->assertJsonPath('data.error', '대화 실행 서비스가 응답하지 않습니다. 서비스가 떠 있는지 확인한 뒤 다시 보내 주세요.');
     }
 
     public function test_runtime_rejection_keeps_the_release_waiting_with_its_reason(): void
