@@ -6,7 +6,7 @@ use App\Models\Flow;
 
 /**
  * 서버가 다시 보는 그래프 검사(저장·공개 공통). 화면 검사(관리자 페이지의 rules.ts)는 안내용이고, 여기서 막은 것은 저장되지 않는다.
- * 구조·연결과, 고객 대화가 깨지는 것만 본다: 없는 도구·빈 필수 입력, 없는 인텐트,
+ * 구조·연결과, 고객 대화가 깨지는 것만 본다: 없는 도구·빈 필수 입력, 없는 인텐트·겹치는 시작 인텐트,
  * 공개 안 된(꺼진) 시나리오로 넘어가기, 공개 안 된 모듈·돌고 도는 호출.
  */
 final class GraphValidator
@@ -96,6 +96,23 @@ final class GraphValidator
     }
 
     /**
+     * 같은 인텐트로 시작하면서 이미 공개되어 켜져 있는 다른 시나리오의 이름(없으면 null).
+     * 대화는 인텐트 하나에 시나리오 하나만 고르므로, 둘이 되면 뒤의 것은 고객에게 나가지 않는다.
+     *
+     * @param  list<array{key: string, name: string, kind: string, active: bool, live: ?object}>  $flows
+     */
+    public static function liveScenarioStartingWith(string $intent, string $exceptKey, array $flows): ?string
+    {
+        foreach ($flows as $other) {
+            if ($other['key'] !== $exceptKey && $other['kind'] === '일반' && $other['active'] && $other['live'] !== null && self::startIntent($other['live']) === $intent) {
+                return $other['name'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * 공개를 막는 오류. 고객에게는 운영 버전만 나가므로, 다른 흐름은 운영 그래프(live)와 사용 여부를 기준으로 본다.
      *
      * @param  list<array{key: string, name: string, kind: string, active: bool, live: ?object}>  $flows  같은 봇의 흐름 전부(자기 포함)
@@ -118,6 +135,8 @@ final class GraphValidator
                     $errors[] = "{$title}: 시작 인텐트를 고르세요";
                 } elseif (! in_array($intent, $intentNames, true)) {
                     $errors[] = "{$title}: 「{$intent}」 인텐트가 없습니다";
+                } elseif (($byKey[$selfKey]['active'] ?? true) && ($other = self::liveScenarioStartingWith($intent, $selfKey, $flows)) !== null) {
+                    $errors[] = "{$title}: 「{$intent}」 인텐트로 시작하는 시나리오가 이미 공개되어 있습니다(「{$other}」). 한 인텐트에는 시나리오 하나만 공개할 수 있습니다";
                 }
             }
             if ($node->type === 'tool') {

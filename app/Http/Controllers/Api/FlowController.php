@@ -60,6 +60,9 @@ class FlowController extends Controller
             $flow->name = $this->validName($body->name);
         }
         if (property_exists($body, 'active')) {
+            if ((bool) $body->active && ! $flow->active) {
+                $this->guardTurningOn($bot, $flow);
+            }
             $flow->active = (bool) $body->active;
         }
         if (property_exists($body, 'graph')) {
@@ -147,6 +150,19 @@ class FlowController extends Controller
     private function flowsOf(Bot $bot): array
     {
         return $bot->flows->map(fn (Flow $item): array => ['key' => $item->flow_key, 'name' => $item->name, 'kind' => $item->kind, 'active' => (bool) $item->active, 'live' => $item->live_graph])->values()->all();
+    }
+
+    /** 꺼 둔 시나리오를 켤 때 — 같은 인텐트로 시작하는 공개된 시나리오가 이미 켜져 있으면 막는다(둘 중 하나만 고객에게 나가므로). */
+    private function guardTurningOn(Bot $bot, Flow $flow): void
+    {
+        if ($flow->kind !== '일반' || $flow->live_graph === null) {
+            return;
+        }
+        $intent = GraphValidator::startIntent($flow->live_graph);
+        $other = $intent === '' ? null : GraphValidator::liveScenarioStartingWith($intent, $flow->flow_key, $this->flowsOf($bot));
+        if ($other !== null) {
+            $this->failWith('active', ["「{$intent}」 인텐트로 시작하는 시나리오가 이미 공개되어 켜져 있습니다(「{$other}」). 그 시나리오를 먼저 끄세요."]);
+        }
     }
 
     private function validName(mixed $name): string

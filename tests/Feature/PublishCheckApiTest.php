@@ -70,6 +70,41 @@ class PublishCheckApiTest extends TestCase
         $response->assertOk()->assertJsonPath('data.flow.live.ver', 1);
     }
 
+    public function test_publish_returns_422_when_another_live_scenario_starts_with_the_same_intent(): void
+    {
+        $bot = Bot::factory()->create();
+        Flow::factory()->for($bot)->published()->create(['name' => '예약 변경']);
+        $copy = Flow::factory()->for($bot)->create(['name' => '예약 변경 복사본']);
+
+        $response = $this->postJson("/api/v1/bots/{$bot->id}/flows/{$copy->flow_key}/publish", ['memo' => '공개']);
+
+        $response->assertUnprocessable()->assertJsonFragment(['「시작」: 「예약 변경」 인텐트로 시작하는 시나리오가 이미 공개되어 있습니다(「예약 변경」). 한 인텐트에는 시나리오 하나만 공개할 수 있습니다']);
+        $this->assertNull($copy->fresh()->live_version);
+    }
+
+    public function test_publish_accepts_the_same_intent_while_the_other_scenario_is_off(): void
+    {
+        $bot = Bot::factory()->create();
+        Flow::factory()->for($bot)->published()->create(['name' => '예약 변경', 'active' => false]);
+        $copy = Flow::factory()->for($bot)->create(['name' => '예약 변경 복사본']);
+
+        $response = $this->postJson("/api/v1/bots/{$bot->id}/flows/{$copy->flow_key}/publish", ['memo' => '공개']);
+
+        $response->assertOk()->assertJsonPath('data.flow.live.ver', 1);
+    }
+
+    public function test_turning_on_returns_422_when_a_live_scenario_with_the_same_intent_is_on(): void
+    {
+        $bot = Bot::factory()->create();
+        Flow::factory()->for($bot)->published()->create(['name' => '예약 변경']);
+        $second = Flow::factory()->for($bot)->published()->create(['name' => '예약 변경 복사본', 'active' => false]);
+
+        $response = $this->putJson("/api/v1/bots/{$bot->id}/flows/{$second->flow_key}", ['active' => true]);
+
+        $response->assertUnprocessable()->assertJsonFragment(['「예약 변경」 인텐트로 시작하는 시나리오가 이미 공개되어 켜져 있습니다(「예약 변경」). 그 시나리오를 먼저 끄세요.']);
+        $this->assertFalse($second->fresh()->active);
+    }
+
     public function test_turning_off_is_always_allowed(): void
     {
         $bot = Bot::factory()->create();
