@@ -22,7 +22,7 @@
 | POST | `/bots/{bot}/flows` | 흐름 만들기 |
 | PUT | `/bots/{bot}/flows/{flowKey}` | 초안 저장 — 운영 버전은 그대로 |
 | DELETE | `/bots/{bot}/flows/{flowKey}` | 흐름 지우기(기본 흐름은 422) |
-| POST | `/bots/{bot}/flows/{flowKey}/publish` | 공개 — 검사 후 운영 버전 +1, 이력 추가 |
+| POST | `/bots/{bot}/flows/{flowKey}/publish` | 공개 — 검사 후 운영 버전 +1, 이력 추가. 막는 것: 구조 오류, 없는 인텐트 · 이미 공개된 시나리오와 같은 시작 인텐트, 없는 도구 · 빈 필수 입력, 공개 전이거나 꺼진 시나리오로 넘어가기, 공개 안 된 모듈 · 돌고 도는 호출 |
 | POST | `/demo/reset` | 처음 데이터로 되돌리기(`APP_ENV=local` 에서만) |
 
 ## 구조
@@ -61,13 +61,12 @@ docker/                      개발용 이미지(php-fpm) · entrypoint
 docker compose exec api php artisan test --compact
 docker compose exec api vendor/bin/pint --format agent
 docker compose exec api php artisan route:list --path=api
-docker compose exec api php artisan releases:deliver            # 못 보낸 릴리스 다시 보내기
+docker compose exec api php artisan releases:deliver            # 못 보낸 릴리스 다시 보내기, 지운 봇을 실행 서비스에서 내리기
 docker compose exec api php artisan releases:deliver --latest   # 실행 서비스의 저장소를 비웠을 때: 봇마다 마지막 릴리스를 다시 보낸다
 ```
 
 ## 아직 없는 것
 
 - 로그인 · 권한(지금은 누구나 관리자용 API 를 부를 수 있습니다 — 로컬 전용)
-- 대화 실행 — 이 서비스가 아니라 `botstudio-runtime` 이 맡습니다. 릴리스는 이미 넘기고 있고, 화면이 그쪽을 부르게 바꾸는 일이 남았습니다
-- 추론(인텐트 고르기 · 엔터티 뽑기) — 데이터와 학습 표시는 서버에 있지만 계산은 아직 화면 쪽 엔진이 합니다
+- 대화 실행과 추론(인텐트 고르기 · 엔터티 뽑기) — 이 서비스가 아니라 `botstudio-runtime` 이 맡습니다. 여기는 데이터와 학습 표시, 릴리스 전달까지입니다. 관리자 테스트 탭은 아직 화면 쪽 엔진 사본으로 돕니다
 - 통계 · 대화 로그(시안 v2 에 있는 것)
