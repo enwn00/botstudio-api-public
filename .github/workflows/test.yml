@@ -31,3 +31,31 @@ jobs:
 
       - name: 테스트
         run: php artisan test --compact
+
+  # 운영 이미지(docker/Dockerfile.prod)의 두 과녁이 계속 만들어지는지, 환경 값이 비면 뜨지 않는지 본다
+  image:
+    name: 운영 이미지
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 운영 이미지 만들기(php-fpm)
+        run: docker build -f docker/Dockerfile.prod --target app -t botstudio-api:ci .
+
+      - name: 운영 이미지 만들기(nginx)
+        run: docker build -f docker/Dockerfile.prod --target web -t botstudio-api-web:ci .
+
+      - name: 비밀 값 없이는 뜨지 않는지
+        run: |
+          if docker run --rm botstudio-api:ci php-fpm > out.txt 2>&1; then
+            echo "환경 값 없이 떴습니다"; cat out.txt; exit 1
+          fi
+          grep -q "APP_KEY" out.txt
+
+      - name: 디버그를 켜면 뜨지 않는지
+        run: |
+          if docker run --rm -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -e DB_PASSWORD=x -e INTERNAL_SECRET=x -e APP_DEBUG=true botstudio-api:ci php-fpm > out.txt 2>&1; then
+            echo "APP_DEBUG=true 로 떴습니다"; cat out.txt; exit 1
+          fi
+          grep -q "APP_DEBUG" out.txt
