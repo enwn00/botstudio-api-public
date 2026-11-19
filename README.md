@@ -32,13 +32,16 @@ app/Http/Controllers/Api/    Health · Bot · Flow · Release · Demo
 app/Http/Resources/          BotResource · FlowResource
 app/Models/                  Bot · Flow · FlowPublish · BotRelease
 app/Console/Commands/        DeliverReleases(`releases:deliver`)
+routes/console.php           스케줄 — 1분마다 `releases:deliver`(겹쳐 돌리지 않음)
 app/Support/                 ReleaseSnapshot(공개 스냅샷 만들기) · ReleasePublisher(릴리스 저장 · 실행 서비스로 보내기)
                              GraphValidator(그래프 · 모듈 호출 검사) · BotNlu(인텐트 · 엔터티 · 추론 기준의 모양과 검사, 학습)
                              BotSettings(스킨 · 인트로 기본값과 검사) · DisplayTime
 database/migrations/         bots · flows · flow_publishes · bots.settings · bots.entities · bots.nlu · bot_releases
 database/seeders/            PrototypeSeeder + data/prototype-seed.json
-tests/Feature/               FlowApiTest · NluApiTest · ModuleApiTest · ReleaseApiTest · SettingsApiTest
+tests/Feature/               HTTP 로 부르는 테스트 — Flow · Nlu · Module · PublishCheck · Release · Settings · ReleaseSchedule
+tests/Unit/Support/          HTTP · DB 없이 보는 검사 규칙 — GraphValidator · BotNlu · BotSettings
 docker/                      개발용 이미지(php-fpm) · entrypoint
+.github/workflows/           CI — pint 와 테스트
 ```
 
 - 잘못된 요청은 422 와 `errors` 를 돌려주고, 화면은 그 문장을 그대로 보여 줍니다.
@@ -52,6 +55,7 @@ docker/                      개발용 이미지(php-fpm) · entrypoint
 
 - 저장이 끝날 때마다 내용을 마지막 릴리스와 견줘, 다를 때만 새 릴리스를 만듭니다. 초안 저장으로는 릴리스가 생기지 않습니다.
 - 먼저 저장하고 나서 보냅니다. 실행 서비스가 응답하지 않아도 관리자의 저장은 실패하지 않고, 못 보낸 것은 다음 저장 · [다시 보내기] · 시작할 때 · `releases:deliver` 로 다시 보냅니다.
+- `releases:deliver` 는 스케줄로 **1분마다** 돕니다(`routes/console.php`). compose 의 `api-scheduler` 컨테이너가 `php artisan schedule:work` 로 돌립니다. 그래서 실행 서비스가 멈췄다 다시 뜨면 1분 안에 밀린 릴리스가 갑니다.
 - 보낼 주소와 비밀은 환경 값입니다: `RUNTIME_URL`, `INTERNAL_SECRET`. 주소가 비어 있으면 저장만 하고 보내지 않습니다.
 - 계약과 순서는 `botstudio-docker/docs/설계_MSA_전환.md` 에 있습니다. 예전의 챗봇용 API(`/api/chat/v1`)는 챗봇 페이지가 실행 서비스로 옮겨 가면서 없앴습니다.
 
@@ -63,6 +67,8 @@ docker compose exec api vendor/bin/pint --format agent
 docker compose exec api php artisan route:list --path=api
 docker compose exec api php artisan releases:deliver            # 못 보낸 릴리스 다시 보내기, 지운 봇을 실행 서비스에서 내리기
 docker compose exec api php artisan releases:deliver --latest   # 실행 서비스의 저장소를 비웠을 때: 봇마다 마지막 릴리스를 다시 보낸다
+docker compose exec api php artisan schedule:list               # 스케줄 확인
+docker compose logs -f api-scheduler                            # 스케줄이 도는 기록
 ```
 
 ## 아직 없는 것
