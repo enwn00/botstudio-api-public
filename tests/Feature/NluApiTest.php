@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Bot;
+use App\Models\BotRelease;
 use App\Models\Flow;
+use App\Support\ReleasePublisher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -11,6 +13,12 @@ use Tests\TestCase;
 class NluApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    /** 이 봇의 마지막 릴리스에 담긴 스냅샷 — 대화 실행 서비스로 나가는 내용 */
+    private function releasedSnapshot(Bot $bot): object
+    {
+        return BotRelease::query()->where('bot_id', $bot->id)->orderByDesc('number')->firstOrFail()->snapshot;
+    }
 
     /** @return array{name: string, desc: string, examples: list<array{text: string, trained: bool}>, slots: list<array{name: string, entity: string}>, answer: string} */
     private static function intent(string $name, array $examples = [], array $slots = [], string $answer = ''): array
@@ -40,18 +48,16 @@ class NluApiTest extends TestCase
         $this->assertFalse($bot->fresh()->intents[0]['examples'][1]['trained']);
     }
 
-    public function test_chat_receives_only_trained_examples(): void
+    public function test_release_carries_only_trained_examples(): void
     {
         $bot = Bot::factory()->create(['intents' => [self::intent('예약 변경', [
             ['text' => '예약 변경할게요', 'trained' => true],
             ['text' => '예약 날짜 옮기고 싶어요', 'trained' => false],
         ])]]);
 
-        $response = $this->getJson("/api/chat/v1/bots/{$bot->id}");
+        app(ReleasePublisher::class)->sync($bot, 'test');
 
-        $response->assertOk()
-            ->assertJsonCount(1, 'data.intents.0.examples')
-            ->assertJsonPath('data.intents.0.examples.0.text', '예약 변경할게요');
+        $this->assertSame(['예약 변경할게요'], $this->releasedSnapshot($bot)->intents[0]->examples);
     }
 
     public function test_training_marks_every_example_trained_and_records_the_time(): void
@@ -68,7 +74,7 @@ class NluApiTest extends TestCase
             ->assertJsonPath('data.intents.0.examples.1.trained', true)
             ->assertJsonPath('data.nlu.trainedAt', '11/18 12:00');
         $this->assertTrue($bot->fresh()->intents[0]['examples'][1]['trained']);
-        $this->getJson("/api/chat/v1/bots/{$bot->id}")->assertJsonCount(2, 'data.intents.0.examples');
+        $this->assertCount(2, $this->releasedSnapshot($bot)->intents[0]->examples);
     }
 
     public function test_new_bot_starts_with_trained_examples(): void
@@ -127,7 +133,7 @@ class NluApiTest extends TestCase
         $this->assertSame('예약 변경', $bot->fresh()->intents[0]['name']);
     }
 
-    public function test_entities_are_saved_cleaned_up_and_served_to_chat(): void
+    public function test_entities_are_saved_cleaned_up_and_go_out_in_the_release(): void
     {
         $bot = Bot::factory()->create();
         $entity = ['id' => 'branch', 'name' => ' 지점 ', 'type' => 'list', 'values' => [['value' => '강남점', 'synonyms' => ['강남', ' 강남 ', '', '강남점']]]];
@@ -137,7 +143,7 @@ class NluApiTest extends TestCase
         $expected = [['id' => 'branch', 'name' => '지점', 'desc' => '', 'type' => 'list', 'values' => [['value' => '강남점', 'synonyms' => ['강남']]], 'pattern' => '']];
         $response->assertOk()->assertJsonPath('data.entities', $expected);
         $this->assertSame($expected, $bot->fresh()->entities);
-        $this->getJson("/api/chat/v1/bots/{$bot->id}")->assertJsonPath('data.entities', $expected);
+        $this->assertSame($expected, json_decode(json_encode($this->releasedSnapshot($bot)->entities), true));
     }
 
     /**
@@ -178,7 +184,7 @@ class NluApiTest extends TestCase
         $this->assertCount(1, $bot->fresh()->entities);
     }
 
-    public function test_thresholds_are_saved_and_served_to_chat(): void
+    public function test_thresholds_are_saved_and_go_out_in_the_release(): void
     {
         $bot = Bot::factory()->create();
 
@@ -186,7 +192,7 @@ class NluApiTest extends TestCase
 
         $response->assertOk()->assertJsonPath('data.nlu.ok', 0.7)->assertJsonPath('data.nlu.ask', 0.5);
         $this->assertSame(0.7, $bot->fresh()->nlu['ok']);
-        $this->getJson("/api/chat/v1/bots/{$bot->id}")->assertJsonPath('data.nlu', ['ok' => 0.7, 'ask' => 0.5]);
+        $this->assertSame(['ok' => 0.7, 'ask' => 0.5], (array) $this->releasedSnapshot($bot)->nlu);
     }
 
     public function test_update_returns_422_when_ask_threshold_is_not_below_ok(): void
@@ -201,10 +207,10 @@ class NluApiTest extends TestCase
 
     public function test_bot_without_saved_thresholds_gets_the_defaults(): void
     {
-        $bot = Bot::factory()->create();
+        Bot::factory()->create();
 
-        $response = $this->getJson("/api/chat/v1/bots/{$bot->id}");
+        $response = $this->getJson('/api/v1/bots');
 
-        $response->assertOk()->assertJsonPath('data.nlu', ['ok' => 0.6, 'ask' => 0.4]);
+        $response->assertOk()->assertJsonPath('data.0.nlu.ok', 0.6)->assertJsonPath('data.0.nlu.ask', 0.4);
     }
 }

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Bot;
 use App\Models\Flow;
+use App\Support\ReleasePublisher;
 use Database\Factories\FlowFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -121,18 +122,17 @@ class ModuleApiTest extends TestCase
         $this->assertModelMissing($module);
     }
 
-    public function test_chat_receives_published_module_even_when_it_is_turned_off(): void
+    public function test_release_carries_a_published_module_even_when_it_is_turned_off(): void
     {
         $bot = Bot::factory()->create();
         Flow::factory()->for($bot)->module()->published(2)->create(['flow_key' => 'f_verify', 'active' => false]);
         Flow::factory()->for($bot)->module()->create(['flow_key' => 'f_draft_module']);
 
-        $response = $this->getJson("/api/chat/v1/bots/{$bot->id}");
+        $release = app(ReleasePublisher::class)->sync($bot, 'test');
 
-        $response->assertOk()
-            ->assertJsonCount(1, 'data.flows')
-            ->assertJsonPath('data.flows.0.id', 'f_verify')
-            ->assertJsonPath('data.flows.0.kind', '모듈')
-            ->assertJsonPath('data.flows.0.ver', 2);
+        $this->assertCount(1, $release->snapshot->flows);
+        $this->assertSame('f_verify', $release->snapshot->flows[0]->id);
+        $this->assertSame('모듈', $release->snapshot->flows[0]->kind);
+        $this->assertSame(2, $release->snapshot->flows[0]->ver);
     }
 }
