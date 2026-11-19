@@ -1,0 +1,35 @@
+# 설계 서비스 운영 이미지 — 코드와 의존성을 이미지에 담는다(바인드 마운트 없음).
+# 만들 때의 문맥은 저장소 뿌리다:  docker build -f docker/Dockerfile.prod --target app .
+# 과녁이 둘이다: app(php-fpm · 스케줄러가 함께 쓴다), web(앞에 서는 nginx — public 폴더만 가진다).
+FROM php:8.5.12-fpm AS app
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends unzip libicu-dev libzip-dev \
+ && docker-php-ext-install -j"$(nproc)" pdo_mysql intl zip bcmath pcntl \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+COPY docker/php.prod.ini /usr/local/etc/php/conf.d/zz-prod.ini
+COPY docker/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-app.conf
+
+WORKDIR /var/www/html
+
+# 의존성은 실행에 쓰는 것만(테스트 · 개발 도구는 넣지 않는다)
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --no-progress --no-scripts --no-autoloader
+
+COPY . .
+RUN composer dump-autoload --optimize --no-dev --no-scripts \
+ && php artisan package:discover --ansi \
+ && chown -R www-data:www-data storage bootstrap/cache
+
+COPY docker/entrypoint.prod.sh /usr/local/bin/app-entrypoint
+RUN chmod +x /usr/local/bin/app-entrypoint
+
+ENTRYPOINT ["app-entrypoint"]
+CMD ["php-fpm"]
+
+FROM nginx:1.31.8-alpine AS web
+COPY docker/nginx.prod.conf /etc/nginx/conf.d/default.conf
+COPY --from=app /var/www/html/public /var/www/html/public
