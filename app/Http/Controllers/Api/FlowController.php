@@ -42,7 +42,7 @@ class FlowController extends Controller
             'bot_id' => $bot->id,
             'flow_key' => $key,
             'name' => $name,
-            'kind' => in_array($body->kind ?? '', Flow::KINDS, true) ? $body->kind : '일반',
+            'kind' => in_array($body->kind ?? '', Flow::KINDS, true) ? $body->kind : Flow::SCENARIO,
             'active' => (bool) ($body->active ?? true),
             'graph' => $body->graph,
             'position' => (int) $bot->flows()->max('position') + 1,
@@ -155,7 +155,7 @@ class FlowController extends Controller
     /** 꺼 둔 시나리오를 켤 때 — 같은 인텐트로 시작하는 공개된 시나리오가 이미 켜져 있으면 막는다(둘 중 하나만 고객에게 나가므로). */
     private function guardTurningOn(Bot $bot, Flow $flow): void
     {
-        if ($flow->kind !== '일반' || $flow->live_graph === null) {
+        if ($flow->kind !== Flow::SCENARIO || $flow->live_graph === null) {
             return;
         }
         $intent = GraphValidator::startIntent($flow->live_graph);

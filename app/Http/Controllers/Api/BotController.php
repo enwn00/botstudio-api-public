@@ -66,7 +66,7 @@ class BotController extends Controller
                     'bot_id' => $bot->id,
                     'flow_key' => (string) $flow->id,
                     'name' => (string) $flow->name,
-                    'kind' => in_array($flow->kind ?? '', Flow::KINDS, true) ? $flow->kind : '일반',
+                    'kind' => in_array($flow->kind ?? '', Flow::KINDS, true) ? $flow->kind : Flow::SCENARIO,
                     'active' => (bool) ($flow->active ?? true),
                     'graph' => $flow->graph,
                     'live_version' => $live ? (int) $live->ver : null,
@@ -162,7 +162,7 @@ class BotController extends Controller
         $removed = array_diff(array_column(BotNlu::fromStored($bot->intents ?? []), 'name'), $keptNames);
         $errors = [];
         foreach ($removed as $name) {
-            $users = $bot->flows->filter(fn (Flow $flow): bool => $flow->kind === '일반' && GraphValidator::startIntent($flow->graph) === $name)->pluck('name')->all();
+            $users = $bot->flows->filter(fn (Flow $flow): bool => $flow->kind === Flow::SCENARIO && GraphValidator::startIntent($flow->graph) === $name)->pluck('name')->all();
             if ($users !== []) {
                 $errors[] = "「{$name}」 인텐트로 시작하는 시나리오가 있어 지울 수 없습니다: ".implode(', ', $users);
             }

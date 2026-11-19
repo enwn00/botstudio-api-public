@@ -104,7 +104,7 @@ final class GraphValidator
     public static function liveScenarioStartingWith(string $intent, string $exceptKey, array $flows): ?string
     {
         foreach ($flows as $other) {
-            if ($other['key'] !== $exceptKey && $other['kind'] === '일반' && $other['active'] && $other['live'] !== null && self::startIntent($other['live']) === $intent) {
+            if ($other['key'] !== $exceptKey && $other['kind'] === Flow::SCENARIO && $other['active'] && $other['live'] !== null && self::startIntent($other['live']) === $intent) {
                 return $other['name'];
             }
         }
@@ -129,7 +129,7 @@ final class GraphValidator
         foreach ($graph->nodes as $node) {
             $title = '「'.($node->title ?? $node->id).'」';
             $cfg = (object) ($node->cfg ?? new \stdClass);
-            if ($node->type === 'start' && $kind === '일반') {
+            if ($node->type === 'start' && $kind === Flow::SCENARIO) {
                 $intent = (string) ($cfg->intent ?? '');
                 if ($intent === '') {
                     $errors[] = "{$title}: 시작 인텐트를 고르세요";
