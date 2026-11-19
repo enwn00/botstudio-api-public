@@ -102,9 +102,8 @@ class FlowController extends Controller
         $flow = $this->findFlow($bot, $flowKey);
         $body = $this->jsonBody($request);
         $graph = property_exists($body, 'graph') ? $body->graph : $flow->graph;
-        $flows = $bot->flows->map(fn (Flow $item): array => ['key' => $item->flow_key, 'name' => $item->name, 'kind' => $item->kind, 'live' => $item->live_graph])->all();
         $intentNames = array_column(BotNlu::fromStored($bot->intents ?? []), 'name');
-        $errors = GraphValidator::publishErrors((object) $graph, $flow->flow_key, $flow->kind, $flows, $intentNames);
+        $errors = GraphValidator::publishErrors((object) $graph, $flow->flow_key, $flow->kind, $this->flowsOf($bot), $intentNames);
         if ($errors !== []) {
             $this->failWith('graph', $errors);
         }
@@ -138,6 +137,16 @@ class FlowController extends Controller
     private function findFlow(Bot $bot, string $flowKey): Flow
     {
         return $bot->flows()->where('flow_key', $flowKey)->firstOrFail();
+    }
+
+    /**
+     * 공개 검사가 보는 같은 봇의 흐름들.
+     *
+     * @return list<array{key: string, name: string, kind: string, active: bool, live: ?object}>
+     */
+    private function flowsOf(Bot $bot): array
+    {
+        return $bot->flows->map(fn (Flow $item): array => ['key' => $item->flow_key, 'name' => $item->name, 'kind' => $item->kind, 'active' => (bool) $item->active, 'live' => $item->live_graph])->values()->all();
     }
 
     private function validName(mixed $name): string

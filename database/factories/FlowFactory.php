@@ -63,6 +63,18 @@ class FlowFactory extends Factory
         ];
     }
 
+    /** 「시나리오 이동」 노드 하나로 $targetKey 로 넘어가는 시나리오 그래프. */
+    public static function jumpingGraph(string $targetKey, string $intent = '예약 변경'): object
+    {
+        return (object) [
+            'nodes' => [
+                (object) ['id' => 'n1', 'type' => 'start', 'title' => '시작', 'cfg' => (object) ['intent' => $intent], 'x' => 40, 'y' => 60],
+                (object) ['id' => 'n2', 'type' => 'jump', 'title' => '환불로', 'cfg' => (object) ['flow' => $targetKey], 'x' => 300, 'y' => 60],
+            ],
+            'edges' => [(object) ['id' => 'e1', 'from' => 'n1', 'port' => '다음', 'to' => 'n2']],
+        ];
+    }
+
     /**
      * API 도구 노드 하나가 있는 시나리오 그래프.
      *

@@ -6,7 +6,8 @@ use App\Models\Flow;
 
 /**
  * 서버가 다시 보는 그래프 검사(저장·공개 공통). 화면 검사(관리자 페이지의 rules.ts)는 안내용이고, 여기서 막은 것은 저장되지 않는다.
- * 구조·연결과, 고객 대화가 깨지는 것(없는 도구·빈 필수 입력·없는 인텐트·공개 안 된 모듈·돌고 도는 호출)만 본다.
+ * 구조·연결과, 고객 대화가 깨지는 것만 본다: 없는 도구·빈 필수 입력, 없는 인텐트,
+ * 공개 안 된(꺼진) 시나리오로 넘어가기, 공개 안 된 모듈·돌고 도는 호출.
  */
 final class GraphValidator
 {
@@ -95,9 +96,9 @@ final class GraphValidator
     }
 
     /**
-     * 공개를 막는 오류. 챗봇 페이지는 운영 버전만 받으므로, 다른 흐름은 운영 그래프(live)를 기준으로 본다.
+     * 공개를 막는 오류. 고객에게는 운영 버전만 나가므로, 다른 흐름은 운영 그래프(live)와 사용 여부를 기준으로 본다.
      *
-     * @param  list<array{key: string, name: string, kind: string, live: ?object}>  $flows  같은 봇의 흐름 전부(자기 포함)
+     * @param  list<array{key: string, name: string, kind: string, active: bool, live: ?object}>  $flows  같은 봇의 흐름 전부(자기 포함)
      * @param  list<string>  $intentNames  같은 봇의 인텐트 이름
      * @return list<string>
      */
@@ -136,6 +137,10 @@ final class GraphValidator
                 $target = $byKey[(string) ($cfg->flow ?? '')] ?? null;
                 if ($target === null || $target['key'] === $selfKey || $target['kind'] === Flow::MODULE) {
                     $errors[] = "{$title}: 넘어갈 시나리오가 올바르지 않습니다";
+                } elseif ($target['live'] === null) {
+                    $errors[] = "{$title}: 넘어갈 시나리오 「{$target['name']}」 공개 전입니다. 그 시나리오를 먼저 공개하세요";
+                } elseif (! $target['active']) {
+                    $errors[] = "{$title}: 넘어갈 시나리오 「{$target['name']}」 사용이 꺼져 있습니다. 켜거나 다른 시나리오로 바꾸세요";
                 }
             }
             if ($node->type === 'module') {
@@ -159,7 +164,7 @@ final class GraphValidator
     /**
      * $from 모듈이 (직접 또는 다른 모듈을 거쳐) $target 을 부르는가.
      *
-     * @param  array<string, array{key: string, name: string, kind: string, live: ?object}>  $byKey
+     * @param  array<string, array{key: string, name: string, kind: string, active: bool, live: ?object}>  $byKey
      * @param  array<string, true>  $seen
      */
     private static function reaches(string $from, string $target, array $byKey, array $seen = []): bool
