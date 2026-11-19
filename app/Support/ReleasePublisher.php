@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Bot;
+use App\Models\BotRelease;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * 릴리스를 만들고 대화 실행 서비스에 보낸다.
+ * 먼저 저장하고 나서 보내므로, 실행 서비스가 응답하지 않아도 관리자의 저장은 실패하지 않는다.
+ */
+final class ReleasePublisher
+{
+    /**
+     * 봇에서 「고객에게 나가는 내용」이 마지막 릴리스와 달라졌으면 새 릴리스를 만든다. 그리고 이 봇의 못 보낸 릴리스를 보낸다.
+     * 초안 저장처럼 나가는 내용을 바꾸지 않는 변경에서는 릴리스가 생기지 않는다.
+     */
+    public function sync(Bot $bot, string $reason): ?BotRelease
+    {
+        $bot = $bot->fresh(['flows']);
+        $content = ReleaseSnapshot::content($bot);
+        $hash = ReleaseSnapshot::hash($content);
+
+        $created = DB::transaction(function () use ($bot, $reason, $content, $hash): ?BotRelease {
+            $last = BotRelease::query()->where('bot_id', $bot->id)->orderByDesc('number')->lockForUpdate()->first();
+            if ($last !== null && $last->content_hash === $hash) {
+                return null;
+            }
+            $number = ($last->number ?? 0) + 1;
+
+            return BotRelease::create([
+                'bot_id' => $bot->id,
+                'number' => $number,
+                'reason' => $reason,
+                'content_hash' => $hash,
+                'snapshot' => ReleaseSnapshot::build($bot, $number, $reason, $content),
+            ]);
+        });
+
+        $this->deliverPending($bot->id);
+
+        return $created?->fresh();
+    }
+
+    /**
+     * 못 보낸 릴리스를 번호 순서대로 보낸다. 하나가 실패하면 그 봇의 나머지는 다음 기회에 보낸다.
+     *
+     * @return int 이번에 전달한 릴리스 수
+     */
+    public function deliverPending(?string $botId = null): int
+    {
+        $delivered = 0;
+        $failedBots = [];
+        $pending = BotRelease::query()->pending()->when($botId !== null, fn ($query) => $query->where('bot_id', $botId))->orderBy('bot_id')->orderBy('number')->get();
+        foreach ($pending as $release) {
+            if (isset($failedBots[$release->bot_id])) {
+                continue;
+            }
+            if ($this->deliver($release)) {
+                $delivered++;
+            } else {
+                $failedBots[$release->bot_id] = true;
+            }
+        }
+
+        return $delivered;
+    }
+
+    /**
+     * 관리자 화면에 보여 줄 상태.
+     *
+     * @return array{number: ?int, deliveredAt: string, pending: int, error: string}
+     */
+    public function status(string $botId): array
+    {
+        $latest = BotRelease::query()->where('bot_id', $botId)->orderByDesc('number')->first();
+        $oldestPending = BotRelease::query()->pending()->where('bot_id', $botId)->orderBy('number')->first();
+
+        return [
+            'number' => $latest?->number,
+            'deliveredAt' => DisplayTime::short($latest?->delivered_at),
+            'pending' => BotRelease::query()->pending()->where('bot_id', $botId)->count(),
+            'error' => (string) ($oldestPending?->last_error ?? ''),
+        ];
+    }
+
+    /** 릴리스 하나를 실행 서비스의 내부 API 로 보낸다. 같은 릴리스를 여러 번 보내도 결과가 같아서 다시 보내도 된다. */
+    private function deliver(BotRelease $release): bool
+    {
+        $url = rtrim((string) config('services.runtime.url'), '/');
+        if ($url === '') {
+            $release->update(['last_error' => '대화 실행 서비스의 주소(RUNTIME_URL)가 설정되지 않았습니다.']);
+
+            return false;
+        }
+
+        try {
+            $response = Http::withHeaders(['X-Internal-Secret' => (string) config('services.runtime.secret')])
+                ->connectTimeout(2)
+                ->timeout(5)
+                ->acceptJson()
+                ->withBody(json_encode($release->snapshot, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'application/json')
+                ->put("{$url}/internal/bots/{$release->bot_id}/releases/{$release->number}");
+        } catch (ConnectionException $exception) {
+            return $this->failed($release, '대화 실행 서비스에 연결하지 못했습니다: '.$exception->getMessage());
+        }
+
+        if (! $response->successful()) {
+            $detail = implode(' / ', (array) $response->json('errors', [])) ?: (string) $response->json('message', '');
+
+            return $this->failed($release, trim("대화 실행 서비스가 받지 않았습니다({$response->status()}). {$detail}"));
+        }
+
+        $release->update(['delivered_at' => now(), 'attempts' => $release->attempts + 1, 'last_error' => null]);
+
+        return true;
+    }
+
+    private function failed(BotRelease $release, string $error): bool
+    {
+        $release->update(['attempts' => $release->attempts + 1, 'last_error' => mb_substr($error, 0, 300)]);
+
+        return false;
+    }
+}

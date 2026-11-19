@@ -11,6 +11,7 @@ use App\Models\FlowPublish;
 use App\Support\BotNlu;
 use App\Support\DisplayTime;
 use App\Support\GraphValidator;
+use App\Support\ReleasePublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ class FlowController extends Controller
     }
 
     /** [저장] — 초안 그래프와 이름·사용 여부를 바꾼다. 운영 버전(live)은 그대로다. */
-    public function update(Request $request, Bot $bot, string $flowKey): FlowResource
+    public function update(Request $request, Bot $bot, string $flowKey, ReleasePublisher $releases): FlowResource
     {
         $flow = $this->findFlow($bot, $flowKey);
         $body = $this->jsonBody($request);
@@ -69,11 +70,13 @@ class FlowController extends Controller
             $flow->graph = $body->graph;
         }
         $flow->save();
+        // 초안만 바뀌면 릴리스는 생기지 않는다. 공개된 흐름의 이름이나 사용 여부가 바뀌면 생긴다
+        $releases->sync($bot, 'flow_saved');
 
         return new FlowResource($flow);
     }
 
-    public function destroy(Bot $bot, string $flowKey): JsonResponse
+    public function destroy(Bot $bot, string $flowKey, ReleasePublisher $releases): JsonResponse
     {
         $flow = $this->findFlow($bot, $flowKey);
         if (in_array($flow->kind, Flow::SYSTEM_KINDS, true)) {
@@ -88,12 +91,13 @@ class FlowController extends Controller
             }
         }
         $flow->delete();
+        $releases->sync($bot, 'flow_deleted');
 
         return response()->json(['data' => ['deleted' => $flowKey]]);
     }
 
     /** [공개] — 보낸 그래프가 있으면 먼저 저장하고, 서버 검사를 통과하면 새 운영 버전을 만든다(덮어쓰지 않고 번호를 올린다). */
-    public function publish(Request $request, Bot $bot, string $flowKey): JsonResponse
+    public function publish(Request $request, Bot $bot, string $flowKey, ReleasePublisher $releases): JsonResponse
     {
         $flow = $this->findFlow($bot, $flowKey);
         $body = $this->jsonBody($request);
@@ -123,6 +127,7 @@ class FlowController extends Controller
                 'published_at' => now(),
             ]);
         });
+        $releases->sync($bot, 'flow_published');
 
         return response()->json(['data' => [
             'flow' => (new FlowResource($flow->fresh()))->resolve(),

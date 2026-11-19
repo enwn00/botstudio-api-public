@@ -28,6 +28,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // 대화 실행 서비스(botstudio-runtime) — 릴리스(공개 스냅샷)를 내부 API 로 보낸다. 주소가 비어 있으면 저장만 하고 보내지 않는다.
+    'runtime' => [
+        'url' => env('RUNTIME_URL'),
+        'secret' => env('INTERNAL_SECRET'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

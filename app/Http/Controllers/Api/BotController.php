@@ -10,6 +10,7 @@ use App\Models\Flow;
 use App\Support\BotNlu;
 use App\Support\BotSettings;
 use App\Support\GraphValidator;
+use App\Support\ReleasePublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -26,7 +27,7 @@ class BotController extends Controller
     }
 
     /** 새 봇: 화면이 기본 흐름·템플릿까지 만든 봇 전체를 보낸다(빈 봇·고객센터 기본·샘플 복사 공통). 새 봇의 예시 문장은 학습된 상태로 시작한다. */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ReleasePublisher $releases): JsonResponse
     {
         $body = $this->jsonBody($request);
         $name = trim((string) ($body->name ?? ''));
@@ -77,12 +78,13 @@ class BotController extends Controller
 
             return $bot;
         });
+        $releases->sync($bot, 'bot_created');
 
         return (new BotResource($bot->fresh()))->response()->setStatusCode(201);
     }
 
     /** 봇 설정(이름·설명·채널·인텐트·엔터티·추론 기준·변수·평가 세트·챗봇 페이지 설정) 중 보낸 것만 바꾼다. */
-    public function update(Request $request, Bot $bot): BotResource
+    public function update(Request $request, Bot $bot, ReleasePublisher $releases): BotResource
     {
         $body = $this->jsonBody($request);
         if (isset($body->name)) {
@@ -105,16 +107,19 @@ class BotController extends Controller
             $bot->settings = $this->settingsFrom($body);
         }
         $bot->save();
+        // 고객에게 나가는 내용(이름 · 스킨 · 인트로 · 엔터티 · 추론 기준)이 바뀌었을 때만 새 릴리스가 생긴다
+        $releases->sync($bot, property_exists($body, 'settings') ? 'settings_saved' : 'bot_saved');
 
         return new BotResource($bot->fresh());
     }
 
     /** [학습] — 지금 있는 예시 문장을 모두 추론에 쓰도록 표시하고 학습 시각을 남긴다. 챗봇 페이지에는 학습된 예시만 나간다. */
-    public function train(Bot $bot): BotResource
+    public function train(Bot $bot, ReleasePublisher $releases): BotResource
     {
         $bot->intents = BotNlu::train($bot->intents ?? []);
         $bot->nlu = [...BotNlu::thresholds($bot->nlu), 'trainedAt' => now()->toIso8601String()];
         $bot->save();
+        $releases->sync($bot, 'trained');
 
         return new BotResource($bot->fresh());
     }

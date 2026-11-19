@@ -18,7 +18,7 @@ if [ ! -f .env ]; then
 fi
 
 # 컨테이너 환경 값으로 .env 의 DB·URL 줄을 맞춘다(주석 처리된 줄도 살린다).
-for key in APP_ENV APP_DEBUG APP_URL DB_CONNECTION DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD; do
+for key in APP_ENV APP_DEBUG APP_URL DB_CONNECTION DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD RUNTIME_URL INTERNAL_SECRET; do
   value=$(printenv "$key" || true)
   [ -n "$value" ] || continue
   if grep -qE "^#? ?$key=" .env; then
@@ -34,6 +34,8 @@ fi
 
 php artisan migrate --force --no-interaction
 php artisan db:seed --class=PrototypeSeeder --force --no-interaction
+# 릴리스가 없는 봇은 만들고, 못 보낸 릴리스를 대화 실행 서비스에 보낸다(아직 안 떠 있으면 다음 저장 때 다시 보낸다)
+php artisan releases:deliver --sync --no-interaction || true
 
 touch /tmp/backend-ready
 exec "$@"

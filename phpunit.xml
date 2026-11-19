@@ -30,6 +30,9 @@
         <server name="DB_CONNECTION" value="sqlite" force="true"/>
         <server name="DB_DATABASE" value=":memory:" force="true"/>
         <env name="DB_URL" value=""/>
+        <!-- 테스트가 실제 대화 실행 서비스로 릴리스를 보내지 않게 한다(보내는 테스트는 주소를 직접 넣고 Http::fake 를 쓴다) -->
+        <env name="RUNTIME_URL" value="" force="true"/>
+        <server name="RUNTIME_URL" value="" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
