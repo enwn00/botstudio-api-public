@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\BlockWritesInReadOnlyDemo;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,7 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // 읽기 전용 데모에서는 바꾸는 요청을 서버가 거절한다(끄면 아무 일도 하지 않는다)
+        $middleware->api(append: [BlockWritesInReadOnlyDemo::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

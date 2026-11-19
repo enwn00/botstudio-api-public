@@ -1,0 +1,77 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\BlockWritesInReadOnlyDemo;
+use App\Models\Bot;
+use App\Models\Flow;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * 읽기 전용 데모 — 보기와 미리보기는 되고, 바꾸는 요청은 서버가 거절하는지 본다.
+ */
+class ReadOnlyDemoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_read_only_demo_refuses_every_request_that_changes_data(): void
+    {
+        $flow = Flow::factory()->create(['name' => '예약 변경']);
+        $bot = $flow->bot;
+        config(['demo.read_only' => true]);
+        $base = "/api/v1/bots/{$bot->id}";
+
+        $responses = [
+            '저장' => $this->putJson("{$base}/flows/{$flow->flow_key}", ['name' => '바꾼 이름']),
+            '공개' => $this->postJson("{$base}/flows/{$flow->flow_key}/publish", ['memo' => '공개']),
+            '삭제' => $this->deleteJson("{$base}/flows/{$flow->flow_key}"),
+            '새 시나리오' => $this->postJson("{$base}/flows", ['id' => 'f_new', 'name' => '새 시나리오']),
+            '봇 설정' => $this->patchJson($base, ['name' => '바꾼 봇']),
+            '학습' => $this->postJson("{$base}/train"),
+            '새 봇' => $this->postJson('/api/v1/bots', ['name' => '새 봇']),
+            '되돌리기' => $this->postJson('/api/v1/demo/reset'),
+        ];
+
+        foreach ($responses as $what => $response) {
+            $this->assertSame(403, $response->status(), $what);
+            $this->assertSame(BlockWritesInReadOnlyDemo::MESSAGE, $response->json('message'), $what);
+        }
+        $this->assertSame('예약 변경', $flow->fresh()->name);
+        $this->assertNull($flow->fresh()->live_version);
+        $this->assertSame(1, Bot::query()->count());
+        $this->assertSame(1, Flow::query()->count());
+    }
+
+    public function test_read_only_demo_still_serves_reads_and_says_it_is_read_only(): void
+    {
+        Flow::factory()->create();
+        config(['demo.read_only' => true]);
+
+        $this->getJson('/api/v1/bots')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/health')->assertOk()->assertJsonPath('data.readOnly', true);
+    }
+
+    public function test_read_only_demo_does_not_refuse_preview_requests(): void
+    {
+        $bot = Bot::factory()->create();
+        config(['demo.read_only' => true, 'services.runtime.url' => 'http://runtime.test']);
+        Http::fake(['runtime.test/*' => Http::response(['results' => []])]);
+
+        $response = $this->postJson("/api/v1/bots/{$bot->id}/preview/classify", ['flows' => [], 'texts' => ['안녕하세요']]);
+
+        $this->assertNotSame(403, $response->status());
+    }
+
+    public function test_writes_work_while_read_only_demo_is_off(): void
+    {
+        $flow = Flow::factory()->create(['name' => '예약 변경']);
+
+        $response = $this->putJson("/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}", ['name' => '바꾼 이름']);
+
+        $response->assertOk();
+        $this->assertSame('바꾼 이름', $flow->fresh()->name);
+        $this->getJson('/api/v1/health')->assertJsonPath('data.readOnly', false);
+    }
+}
