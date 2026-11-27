@@ -8,4 +8,10 @@ return [
     */
     'read_only' => (bool) env('DEMO_READ_ONLY', false),
 
+    /*
+    | 읽기 전용 데모가 1분에 받는 요청 수(주소마다). 로그인 없이 열어 두는 곳이라 둔다. 0 이면 제한하지 않는다.
+    | 미리보기 대화는 대화 실행 서비스의 엔진을 부르므로, 여기서 먼저 걸러 준다.
+    */
+    'rate_limit_per_minute' => (int) env('DEMO_RATE_LIMIT_PER_MINUTE', 120),
+
 ];
