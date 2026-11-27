@@ -48,6 +48,7 @@ Route::prefix('v1')->group(function (): void {
 
     // 대화 기록 — 고객과 실제로 나눈 대화를 대화 실행 서비스에서 읽어 온다(읽기 전용 데모에서는 보여 주지 않는다)
     Route::get('/bots/{bot}/conversations', [ConversationController::class, 'index']);
+    Route::get('/bots/{bot}/conversations/stats', [ConversationController::class, 'stats']);
     Route::get('/bots/{bot}/conversations/{sessionId}', [ConversationController::class, 'show']);
 
     // 처음 데이터로 되돌리기 — 로컬에서만
