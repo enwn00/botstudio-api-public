@@ -66,6 +66,34 @@ final class ReleaseSnapshot
         ];
     }
 
+    /**
+     * 미리보기 스냅샷 — 관리자 테스트 탭이 공개 전 초안을 돌려 볼 때 쓴다. 릴리스 번호가 없고, 고객에게 나가지 않는다.
+     * 흐름은 초안 그래프(관리자 화면이 보낸 것, 없으면 저장된 초안)이고, 꺼 둔 흐름도 켜짐 여부(active)와 함께 넣는다.
+     * 지식 문서도 초안(공개 전 문서 포함)을 싣는다.
+     * 인텐트 · 엔터티 · 추론 기준은 릴리스와 같다(학습된 예시만).
+     *
+     * @param  list<array{id: string, name: string, kind: string, active: bool, graph: mixed}>|null  $draftFlows
+     * @return array<string, mixed>
+     */
+    public static function preview(Bot $bot, ?array $draftFlows = null): array
+    {
+        $content = self::content($bot);
+        $flows = $draftFlows ?? $bot->flows->map(fn (Flow $flow): array => [
+            'id' => $flow->flow_key,
+            'name' => $flow->name,
+            'kind' => $flow->kind,
+            'active' => $flow->active,
+            'graph' => $flow->graph,
+        ])->values()->all();
+        $content['flows'] = array_map(fn (array $flow): array => [...$flow, 'ver' => 0], $flows);
+        // 지식도 초안으로 — 공개 전 문서까지 테스트 탭에서 찾아볼 수 있게 한다
+        $content['knowledge'] = self::knowledge($bot->knowledgeDocs()->get()->map(fn (KnowledgeDoc $doc): array => [
+            'id' => $doc->doc_key, 'title' => $doc->title, 'body' => $doc->body, 'ver' => 0,
+        ])->all());
+
+        return ['botId' => $bot->id, 'createdAt' => now()->toIso8601String(), 'reason' => 'preview', ...$content];
+    }
+
     /** 내용이 같으면 같은 값이 나온다. */
     public static function hash(array $content): string
     {

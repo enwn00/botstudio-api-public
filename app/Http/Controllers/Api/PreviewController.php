@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Api\Concerns\ReadsJsonBody;
+use App\Http\Controllers\Controller;
+use App\Models\Bot;
+use App\Models\Flow;
+use App\Support\GraphValidator;
+use App\Support\ReleaseSnapshot;
+use App\Support\RuntimeClient;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * 미리보기 — 관리자 테스트 탭이 공개 전 초안을 대화 실행 서비스의 엔진으로 돌려 본다(설계_MSA_전환.md R4).
+ * 관리자 화면은 내부 비밀을 모르므로 설계 서비스가 초안 스냅샷을 만들고 비밀을 붙여 넘긴다.
+ * 고객에게 나가는 릴리스는 건드리지 않는다.
+ */
+class PreviewController extends Controller
+{
+    use ReadsJsonBody;
+
+    private const KEY_PATTERN = '/^[A-Za-z0-9_]{1,40}$/';
+
+    private const SESSION_PATTERN = '/^p[0-9a-f]{32}$/';
+
+    /** 엔진이 일하는 요청이라 릴리스 전달보다 넉넉히 기다린다(문서 답을 언어 모델이 만들 때를 생각한 값). */
+    private const TIMEOUT_SECONDS = 30;
+
+    public function __construct(private readonly RuntimeClient $runtime) {}
+
+    /** 테스트 대화 시작 — 보낸 초안 흐름(없으면 저장된 초안)으로 스냅샷을 만든다. from 은 시작할 흐름(없으면 시작 인사). */
+    public function start(Request $request, Bot $bot): JsonResponse
+    {
+        $body = $this->jsonBody($request);
+        $snapshot = ReleaseSnapshot::preview($bot, $this->draftFlows($body));
+        $from = is_string($body->from ?? null) && $body->from !== '' ? $body->from : null;
+
+        return $this->forward('/internal/preview/sessions', [
+            'snapshot' => $snapshot,
+            'from' => $from,
+            'toolResults' => $body->toolResults ?? new \stdClass,
+        ]);
+    }
+
+    /** 테스트 대화에 입력 하나. 시험 상황(toolResults)을 바꿨으면 함께 보낸다. */
+    public function input(Request $request, Bot $bot, string $sessionId): JsonResponse
+    {
+        if (! preg_match(self::SESSION_PATTERN, $sessionId)) {
+            return response()->json(['message' => '미리보기 대화를 찾을 수 없어요. 처음부터 다시 시작해 주세요.'], 404);
+        }
+        $body = $this->jsonBody($request);
+        $payload = ['input' => $body->input ?? null];
+        if (property_exists($body, 'toolResults')) {
+            $payload['toolResults'] = $body->toolResults;
+        }
+
+        return $this->forward("/internal/preview/sessions/{$sessionId}/input", $payload);
+    }
+
+    /** 문장들을 어디로 보낼지 — 의도 테스트, 평가 세트, 빠른 메뉴 확인이 쓴다. */
+    public function classify(Request $request, Bot $bot): JsonResponse
+    {
+        $body = $this->jsonBody($request);
+
+        return $this->forward('/internal/preview/classify', [
+            'snapshot' => ReleaseSnapshot::preview($bot, $this->draftFlows($body)),
+            'texts' => $body->texts ?? null,
+        ]);
+    }
+
+    /** 검색 시험 — 지식 화면에서 질문 하나로 찾은 조각 · 점수와 만든 답을 본다(초안 문서 포함). */
+    public function knowledge(Request $request, Bot $bot): JsonResponse
+    {
+        $body = $this->jsonBody($request);
+        $payload = ['snapshot' => ReleaseSnapshot::preview($bot), 'query' => $body->query ?? null];
+        if (is_numeric($body->minScore ?? null)) {
+            $payload['minScore'] = (float) $body->minScore;
+        }
+
+        return $this->forward('/internal/preview/knowledge', $payload);
+    }
+
+    /**
+     * 관리자 화면이 들고 있는 초안 흐름(저장 전 편집 포함). 보내지 않았으면 null — 저장된 초안을 쓴다.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private function draftFlows(object $body): ?array
+    {
+        if (! property_exists($body, 'flows')) {
+            return null;
+        }
+        if (! is_array($body->flows)) {
+            $this->failWith('flows', ['flows 는 흐름 배열이어야 합니다.']);
+        }
+        $flows = [];
+        $errors = [];
+        foreach ($body->flows as $index => $flow) {
+            if (! is_object($flow) || ! is_string($flow->id ?? null) || ! preg_match(self::KEY_PATTERN, $flow->id)
+                || ! is_string($flow->name ?? null) || ! in_array($flow->kind ?? null, Flow::KINDS, true)) {
+                $errors[] = ($index + 1).'번째 흐름의 모양이 맞지 않습니다(id · name · kind).';
+
+                continue;
+            }
+            foreach (GraphValidator::structureErrors($flow->graph ?? null) as $error) {
+                $errors[] = "「{$flow->name}」: {$error}";
+            }
+            $flows[] = ['id' => $flow->id, 'name' => $flow->name, 'kind' => $flow->kind, 'active' => (bool) ($flow->active ?? true), 'graph' => $flow->graph ?? null];
+        }
+        if ($errors !== []) {
+            $this->failWith('flows', $errors);
+        }
+
+        return $flows;
+    }
+
+    /**
+     * 실행 서비스에 넘기고 답을 그대로 돌려준다. 실행 서비스가 거절하면 그 문장을, 닿지 않으면 사람이 읽을 문장을 돌려준다.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function forward(string $path, array $payload): JsonResponse
+    {
+        if (! $this->runtime->configured()) {
+            return response()->json(['message' => '대화 실행 서비스의 주소(RUNTIME_URL)가 설정되지 않아 테스트할 수 없습니다.'], 503);
+        }
+        try {
+            $response = $this->runtime->postJson($path, $payload, self::TIMEOUT_SECONDS);
+        } catch (ConnectionException $exception) {
+            Log::warning('미리보기를 대화 실행 서비스에 넘기지 못했습니다.', ['path' => $path, 'error' => $exception->getMessage()]);
+
+            return response()->json(['message' => '대화 실행 서비스가 응답하지 않습니다. 서비스가 떠 있는지 확인해 주세요.'], 503);
+        }
+
+        if ($response->status() === 401) {
+            return response()->json(['message' => '설계 서비스와 대화 실행 서비스의 내부 비밀(INTERNAL_SECRET)이 맞지 않습니다.'], 502);
+        }
+        if (! $response->successful()) {
+            $status = $response->serverError() ? 502 : $response->status();
+
+            return response()->json([
+                'message' => (string) $response->json('message', "대화 실행 서비스가 받지 않았습니다({$response->status()})."),
+                'errors' => ['runtime' => array_values((array) $response->json('errors', []))],
+            ], $status);
+        }
+
+        return response()->json(['data' => $response->json()], $response->status());
+    }
+}
