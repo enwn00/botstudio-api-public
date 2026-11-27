@@ -104,6 +104,28 @@ final class ReleasePublisher
     }
 
     /**
+     * 전달이 끝난 옛 릴리스를 지운다. 봇마다 번호가 큰 것부터 keep 건은 남기고, 아직 못 보낸 것도 남긴다(순서대로 보내야 하므로).
+     * 가장 새 릴리스는 늘 남는다 — 다음 릴리스의 번호와 「내용이 달라졌는가」를 거기서 잇는다.
+     *
+     * @return int 지운 릴리스 수
+     */
+    public function prune(int $keep): int
+    {
+        $keep = max(1, $keep);
+        $removed = 0;
+        foreach (BotRelease::query()->distinct()->pluck('bot_id') as $botId) {
+            // 남길 가장 작은 번호(번호가 큰 것부터 keep 번째). 릴리스가 keep 건 이하면 지울 것이 없다
+            $oldestKept = BotRelease::query()->where('bot_id', $botId)->orderByDesc('number')->skip($keep - 1)->take(1)->value('number');
+            if ($oldestKept === null) {
+                continue;
+            }
+            $removed += BotRelease::query()->where('bot_id', $botId)->where('number', '<', $oldestKept)->whereNotNull('delivered_at')->delete();
+        }
+
+        return $removed;
+    }
+
+    /**
      * 관리자 화면에 보여 줄 상태.
      *
      * @return array{number: ?int, deliveredAt: string, pending: int, error: string}

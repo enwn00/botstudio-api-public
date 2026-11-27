@@ -42,8 +42,8 @@
 app/Http/Controllers/Api/    Health · Bot · Flow · Release · Demo
 app/Http/Resources/          BotResource · FlowResource
 app/Models/                  Bot · Flow · FlowPublish · BotRelease
-app/Console/Commands/        DeliverReleases(`releases:deliver`)
-routes/console.php           스케줄 — 1분마다 `releases:deliver`(겹쳐 돌리지 않음)
+app/Console/Commands/        DeliverReleases(`releases:deliver`) · PruneReleases(`releases:prune`)
+routes/console.php           스케줄 — 1분마다 `releases:deliver`, 하루에 한 번 `releases:prune`(겹쳐 돌리지 않음)
 app/Support/                 ReleaseSnapshot(공개 스냅샷 만들기) · ReleasePublisher(릴리스 저장 · 실행 서비스로 보내기)
                              GraphValidator(그래프 · 모듈 호출 검사) · BotNlu(인텐트 · 엔터티 · 추론 기준의 모양과 검사, 학습)
                              BotSettings(스킨 · 인트로 기본값과 검사) · DisplayTime
@@ -67,6 +67,7 @@ docker/                      개발용 이미지(php-fpm) · entrypoint
 - 저장이 끝날 때마다 내용을 마지막 릴리스와 견줘, 다를 때만 새 릴리스를 만듭니다. 초안 저장으로는 릴리스가 생기지 않습니다.
 - 먼저 저장하고 나서 보냅니다. 실행 서비스가 응답하지 않아도 관리자의 저장은 실패하지 않고, 못 보낸 것은 다음 저장 · [다시 보내기] · 시작할 때 · `releases:deliver` 로 다시 보냅니다.
 - `releases:deliver` 는 스케줄로 **1분마다** 돕니다(`routes/console.php`). compose 의 `api-scheduler` 컨테이너가 `php artisan schedule:work` 로 돌립니다. 그래서 실행 서비스가 멈췄다 다시 뜨면 1분 안에 밀린 릴리스가 갑니다.
+- 릴리스는 내용이 바뀔 때마다 한 벌씩 늘어납니다. `releases:prune` 이 하루에 한 번(04:10) 전달이 끝난 옛 것을 지우고, 봇마다 최신 `RELEASE_KEEP` 건(기본 20)과 아직 못 보낸 것은 남깁니다. 가장 새 릴리스는 늘 남아서 번호가 이어집니다.
 - 보낼 주소와 비밀은 환경 값입니다: `RUNTIME_URL`, `INTERNAL_SECRET`. 주소가 비어 있으면 저장만 하고 보내지 않습니다.
 - 계약과 순서는 `botstudio-docker/docs/설계_MSA_전환.md` 에 있습니다. 예전의 챗봇용 API(`/api/chat/v1`)는 챗봇 페이지가 실행 서비스로 옮겨 가면서 없앴습니다.
 
@@ -77,6 +78,7 @@ docker compose exec api php artisan test --compact
 docker compose exec api vendor/bin/pint --format agent
 docker compose exec api php artisan route:list --path=api
 docker compose exec api php artisan releases:deliver            # 못 보낸 릴리스 다시 보내기, 지운 봇을 실행 서비스에서 내리기
+docker compose exec api php artisan releases:prune --keep=20    # 전달이 끝난 옛 릴리스 지우기(봇마다 최신 20건은 남김)
 docker compose exec api php artisan releases:deliver --latest   # 실행 서비스의 저장소를 비웠을 때: 봇마다 마지막 릴리스를 다시 보낸다
 docker compose exec api php artisan schedule:list               # 스케줄 확인
 docker compose logs -f api-scheduler                            # 스케줄이 도는 기록
