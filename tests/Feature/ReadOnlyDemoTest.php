@@ -64,6 +64,31 @@ class ReadOnlyDemoTest extends TestCase
         $this->assertNotSame(403, $response->status());
     }
 
+    public function test_read_only_demo_limits_requests_per_visitor(): void
+    {
+        Bot::factory()->create();
+        config(['demo.read_only' => true, 'demo.rate_limit_per_minute' => 3]);
+        $from = fn (string $address): array => ['X-Forwarded-For' => "10.0.0.1, {$address}"];
+
+        foreach (range(1, 3) as $_) {
+            $this->getJson('/api/v1/bots', $from('203.0.113.7'))->assertOk();
+        }
+        $fourth = $this->getJson('/api/v1/bots', $from('203.0.113.7'));
+        $someoneElse = $this->getJson('/api/v1/bots', $from('203.0.113.8'));
+
+        $fourth->assertStatus(429)->assertJsonPath('message', BlockWritesInReadOnlyDemo::TOO_MANY)->assertHeader('Retry-After');
+        $someoneElse->assertOk();
+    }
+
+    public function test_requests_are_not_limited_while_read_only_demo_is_off(): void
+    {
+        Bot::factory()->create();
+        config(['demo.rate_limit_per_minute' => 1]);
+
+        $this->getJson('/api/v1/bots')->assertOk();
+        $this->getJson('/api/v1/bots')->assertOk();
+    }
+
     public function test_writes_work_while_read_only_demo_is_off(): void
     {
         $flow = Flow::factory()->create(['name' => '예약 변경']);
