@@ -1,0 +1,120 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\Api\ConversationController;
+use App\Models\Bot;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** 대화 기록 — 대화 실행 서비스가 가진 대화를 관리자 화면에 넘기는 중계. */
+class ConversationApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SECRET = 'secret-for-tests-0123456789';
+
+    private const SESSION = '0123456789abcdef0123456789abcdef';
+
+    private function runtimeAnswers(array $body, int $status = 200): void
+    {
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => self::SECRET]);
+        Http::fake(['runtime.test/*' => Http::response($body, $status)]);
+    }
+
+    public function test_the_list_is_read_from_the_runtime_with_the_internal_secret(): void
+    {
+        $bot = Bot::factory()->create();
+        $summary = ['id' => self::SESSION, 'release' => 3, 'turns' => 2, 'firstText' => '취소 수수료 있어요?', 'path' => ['문서로 답함'], 'outcome' => 'doc'];
+        $this->runtimeAnswers(['botId' => $bot->id, 'sessions' => [$summary]]);
+
+        $response = $this->getJson("/api/v1/bots/{$bot->id}/conversations?limit=10");
+
+        $response->assertOk()->assertJsonPath('data.sessions.0.firstText', '취소 수수료 있어요?')->assertJsonPath('data.sessions.0.outcome', 'doc');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
+            && $request->url() === "http://runtime.test/internal/bots/{$bot->id}/sessions?limit=10"
+            && $request->hasHeader('X-Internal-Secret', self::SECRET));
+    }
+
+    public function test_the_list_limit_is_kept_between_one_and_a_hundred(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['botId' => $bot->id, 'sessions' => []]);
+
+        $this->getJson("/api/v1/bots/{$bot->id}/conversations?limit=5000")->assertOk();
+        $this->getJson("/api/v1/bots/{$bot->id}/conversations")->assertOk();
+
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'sessions?limit=100'));
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'sessions?limit=30'));
+    }
+
+    public function test_one_conversation_is_read_with_its_messages_and_trace(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['botId' => $bot->id, 'summary' => ['id' => self::SESSION, 'outcome' => 'done'], 'messages' => [['index' => 0, 'type' => 'user', 'text' => '예약 변경할게요']], 'trace' => [['kind' => '흐름', 'text' => '「예약 변경」']]]);
+
+        $response = $this->getJson("/api/v1/bots/{$bot->id}/conversations/".self::SESSION);
+
+        $response->assertOk()->assertJsonPath('data.messages.0.text', '예약 변경할게요')->assertJsonPath('data.trace.0.kind', '흐름');
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/sessions/'.self::SESSION);
+    }
+
+    public function test_a_conversation_of_another_bot_is_not_shown(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['botId' => 'someone-else', 'summary' => [], 'messages' => [['index' => 0, 'type' => 'user', 'text' => '남의 대화']], 'trace' => []]);
+
+        $response = $this->getJson("/api/v1/bots/{$bot->id}/conversations/".self::SESSION);
+
+        $response->assertNotFound()->assertJsonPath('message', '대화를 찾을 수 없어요.');
+        $this->assertStringNotContainsString('남의 대화', (string) $response->getContent());
+    }
+
+    public function test_a_malformed_conversation_id_is_not_sent_to_the_runtime(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers([]);
+
+        $this->getJson("/api/v1/bots/{$bot->id}/conversations/not-a-session")->assertNotFound();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_the_runtimes_refusal_is_passed_on_in_readable_words(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['message' => '대화를 찾을 수 없어요. 오래된 대화는 정리되어 지워졌을 수 있습니다.'], 404);
+
+        $this->getJson("/api/v1/bots/{$bot->id}/conversations/".self::SESSION)
+            ->assertNotFound()
+            ->assertJsonPath('message', '대화를 찾을 수 없어요. 오래된 대화는 정리되어 지워졌을 수 있습니다.');
+    }
+
+    public function test_it_says_so_when_the_runtime_does_not_answer(): void
+    {
+        $bot = Bot::factory()->create();
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => self::SECRET]);
+        Http::fake(fn () => throw new ConnectionException('Connection refused'));
+
+        $this->getJson("/api/v1/bots/{$bot->id}/conversations")
+            ->assertStatus(503)
+            ->assertJsonPath('message', '대화 실행 서비스가 응답하지 않습니다. 서비스가 떠 있는지 확인해 주세요.');
+    }
+
+    public function test_conversations_are_hidden_in_the_read_only_demo(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['botId' => $bot->id, 'sessions' => [['id' => self::SESSION, 'firstText' => '다른 방문자의 말']]]);
+        config(['demo.read_only' => true]);
+
+        $list = $this->getJson("/api/v1/bots/{$bot->id}/conversations");
+        $one = $this->getJson("/api/v1/bots/{$bot->id}/conversations/".self::SESSION);
+
+        $list->assertForbidden()->assertJsonPath('message', ConversationController::HIDDEN_IN_DEMO);
+        $one->assertForbidden();
+        Http::assertNothingSent();
+    }
+}
