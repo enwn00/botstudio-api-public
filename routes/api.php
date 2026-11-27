@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\FlowController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\KnowledgeController;
+use App\Http\Controllers\Api\PreviewController;
 use App\Http\Controllers\Api\ReleaseController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,12 @@ Route::prefix('v1')->group(function (): void {
     Route::delete('/bots/{bot}/knowledge/{docKey}', [KnowledgeController::class, 'destroy']);
     Route::post('/bots/{bot}/knowledge/{docKey}/publish', [KnowledgeController::class, 'publish']);
     Route::get('/bots/{bot}/knowledge/{docKey}/chunks', [KnowledgeController::class, 'chunks']);
+
+    // 미리보기 — 관리자 테스트 탭이 공개 전 초안을 대화 실행 서비스의 엔진으로 돌려 본다
+    Route::post('/bots/{bot}/preview/sessions', [PreviewController::class, 'start']);
+    Route::post('/bots/{bot}/preview/sessions/{sessionId}/input', [PreviewController::class, 'input']);
+    Route::post('/bots/{bot}/preview/classify', [PreviewController::class, 'classify']);
+    Route::post('/bots/{bot}/preview/knowledge', [PreviewController::class, 'knowledge']);
 
     // 처음 데이터로 되돌리기 — 로컬에서만
     Route::post('/demo/reset', [DemoController::class, 'reset']);

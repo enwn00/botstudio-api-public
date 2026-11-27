@@ -1,0 +1,192 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BotRelease;
+use App\Models\Flow;
+use App\Models\KnowledgeDoc;
+use Database\Factories\FlowFactory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** 미리보기 — 관리자 테스트 탭의 초안을 대화 실행 서비스로 넘기는 중계(R4). */
+class PreviewApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SECRET = 'secret-for-tests-0123456789';
+
+    private const SESSION = 'p0123456789abcdef0123456789abcdef';
+
+    private function runtimeAnswers(array $body, int $status = 200): void
+    {
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => self::SECRET]);
+        Http::fake(['runtime.test/*' => Http::response($body, $status)]);
+    }
+
+    public function test_starting_a_preview_sends_the_drafts_from_the_editor_with_the_internal_secret(): void
+    {
+        $this->runtimeAnswers(['sessionId' => self::SESSION, 'messages' => [], 'wait' => null, 'ended' => false, 'debug' => ['trace' => []]], 201);
+        $flow = Flow::factory()->create(['flow_key' => 'f_change']);
+        $edited = FlowFactory::startOnlyGraph('환불 요청');
+
+        $response = $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", [
+            'flows' => [['id' => 'f_change', 'name' => '예약 변경(고치는 중)', 'kind' => '일반', 'active' => false, 'graph' => $edited]],
+            'from' => 'f_change',
+            'toolResults' => ['member_find' => '대상 없음'],
+        ]);
+
+        $response->assertCreated()->assertJsonPath('data.sessionId', self::SESSION);
+        Http::assertSent(function (Request $request) use ($flow): bool {
+            $flowSent = $request['snapshot']['flows'][0];
+
+            return $request->url() === 'http://runtime.test/internal/preview/sessions'
+                && $request->hasHeader('X-Internal-Secret', self::SECRET)
+                && $request['snapshot']['botId'] === $flow->bot_id
+                && ! array_key_exists('release', $request['snapshot'])
+                && $flowSent['name'] === '예약 변경(고치는 중)'
+                && $flowSent['active'] === false
+                && $flowSent['graph']['nodes'][0]['cfg']['intent'] === '환불 요청'
+                && $request['from'] === 'f_change'
+                && $request['toolResults'] === ['member_find' => '대상 없음'];
+        });
+    }
+
+    public function test_without_drafts_the_saved_drafts_are_used_not_the_live_graph(): void
+    {
+        $this->runtimeAnswers(['sessionId' => self::SESSION], 201);
+        $flow = Flow::factory()->create([
+            'flow_key' => 'f_change',
+            'graph' => FlowFactory::startOnlyGraph('초안 인텐트'),
+            'live_version' => 1,
+            'live_graph' => FlowFactory::startOnlyGraph('운영 인텐트'),
+        ]);
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['from' => ''])->assertCreated();
+
+        Http::assertSent(fn (Request $request): bool => $request['snapshot']['flows'][0]['graph']['nodes'][0]['cfg']['intent'] === '초안 인텐트'
+            && $request['toolResults'] === []);
+    }
+
+    public function test_the_preview_carries_draft_knowledge_including_unpublished_documents(): void
+    {
+        $this->runtimeAnswers(['sessionId' => self::SESSION], 201);
+        $flow = Flow::factory()->create();
+        KnowledgeDoc::factory()->create(['bot_id' => $flow->bot_id, 'doc_key' => 'draft_doc', 'title' => '초안 문서', 'body' => '## 주차
+2시간 무료']);
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['from' => ''])->assertCreated();
+
+        Http::assertSent(fn (Request $request): bool => $request['snapshot']['knowledge']['docs'][0]['id'] === 'draft_doc'
+            && $request['snapshot']['knowledge']['chunks'][0]['heading'] === '초안 문서 › 주차');
+    }
+
+    public function test_a_preview_does_not_create_a_release(): void
+    {
+        $this->runtimeAnswers(['sessionId' => self::SESSION], 201);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['from' => ''])->assertCreated();
+
+        $this->assertSame(0, BotRelease::query()->count());
+    }
+
+    public function test_input_is_forwarded_with_changed_tool_results(): void
+    {
+        $this->runtimeAnswers(['messages' => [], 'wait' => null, 'ended' => true, 'debug' => ['trace' => []]]);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions/".self::SESSION.'/input', [
+            'input' => ['type' => 'text', 'text' => '안녕하세요'],
+            'toolResults' => ['handoff' => '상담 시간 아님'],
+        ])->assertOk()->assertJsonPath('data.ended', true);
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/preview/sessions/'.self::SESSION.'/input'
+            && $request['input'] === ['type' => 'text', 'text' => '안녕하세요']
+            && $request['toolResults'] === ['handoff' => '상담 시간 아님']);
+    }
+
+    public function test_a_malformed_session_id_is_not_forwarded(): void
+    {
+        $this->runtimeAnswers([]);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions/not-a-session/input", ['input' => ['type' => 'text', 'text' => '안녕']])
+            ->assertNotFound();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_classify_sends_the_texts_with_a_draft_snapshot(): void
+    {
+        $this->runtimeAnswers(['results' => [['text' => '예약 변경할게요', 'kind' => 'intent']]]);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/classify", ['texts' => ['예약 변경할게요']])
+            ->assertOk()->assertJsonPath('data.results.0.kind', 'intent');
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/preview/classify'
+            && $request['texts'] === ['예약 변경할게요']
+            && $request['snapshot']['intents'][0]['examples'] === ['예약 변경할게요']);
+    }
+
+    public function test_malformed_draft_flows_are_refused_before_reaching_the_runtime(): void
+    {
+        $this->runtimeAnswers([]);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['flows' => [['id' => 'bad key!', 'name' => 'x', 'kind' => '일반', 'graph' => FlowFactory::startOnlyGraph()]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('flows');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_the_runtimes_refusal_is_passed_on_as_a_readable_message(): void
+    {
+        $this->runtimeAnswers(['message' => '미리보기 스냅샷의 모양이 맞지 않습니다.', 'errors' => ['nlu 는 0 < ask < ok ≤ 1 이어야 합니다.']], 422);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['from' => ''])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', '미리보기 스냅샷의 모양이 맞지 않습니다.')
+            ->assertJsonPath('errors.runtime.0', 'nlu 는 0 < ask < ok ≤ 1 이어야 합니다.');
+    }
+
+    public function test_when_the_runtime_is_down_the_admin_gets_a_readable_message(): void
+    {
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => self::SECRET]);
+        Http::fake(fn () => throw new ConnectionException('Connection refused'));
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['from' => ''])
+            ->assertStatus(503)
+            ->assertJsonPath('message', '대화 실행 서비스가 응답하지 않습니다. 서비스가 떠 있는지 확인해 주세요.');
+    }
+
+    public function test_a_secret_mismatch_is_reported_as_a_configuration_problem(): void
+    {
+        $this->runtimeAnswers(['message' => '내부 호출에는 올바른 X-Internal-Secret 이 필요합니다.'], 401);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['from' => ''])
+            ->assertStatus(502)
+            ->assertJsonPath('message', '설계 서비스와 대화 실행 서비스의 내부 비밀(INTERNAL_SECRET)이 맞지 않습니다.');
+    }
+
+    public function test_the_search_test_sends_the_question_with_draft_knowledge(): void
+    {
+        $this->runtimeAnswers(['hits' => [['heading' => '초안 문서 › 주차', 'cosine' => 0.61]], 'reply' => null, 'notes' => []]);
+        $flow = Flow::factory()->create();
+        KnowledgeDoc::factory()->create(['bot_id' => $flow->bot_id, 'doc_key' => 'draft_doc', 'title' => '초안 문서', 'body' => "## 주차\n2시간 무료"]);
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/knowledge", ['query' => '주차 되나요?', 'minScore' => 0.5])
+            ->assertOk()->assertJsonPath('data.hits.0.heading', '초안 문서 › 주차');
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/preview/knowledge'
+            && $request['query'] === '주차 되나요?' && $request['minScore'] === 0.5
+            && $request['snapshot']['knowledge']['docs'][0]['id'] === 'draft_doc');
+    }
+}

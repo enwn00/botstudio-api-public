@@ -7,7 +7,6 @@ use App\Models\BotRelease;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -157,7 +156,7 @@ final class ReleasePublisher
     /** 실행 서비스의 내부 API 를 부르는 요청 — 나눠 가진 비밀을 싣고, 오래 기다리지 않는다. */
     private function runtime(): PendingRequest
     {
-        return Http::withHeaders(['X-Internal-Secret' => (string) config('services.runtime.secret')])->connectTimeout(2)->timeout(5)->acceptJson();
+        return app(RuntimeClient::class)->request();
     }
 
     private function failed(BotRelease $release, string $error): bool
