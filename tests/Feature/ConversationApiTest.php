@@ -51,6 +51,40 @@ class ConversationApiTest extends TestCase
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'sessions?limit=30'));
     }
 
+    public function test_stats_are_read_from_the_runtime_for_the_asked_days(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['botId' => $bot->id, 'days' => 14, 'total' => 3, 'byOutcome' => ['done' => 1, 'missed' => 2], 'missed' => [['text' => '오늘 점심 뭐 먹지?', 'count' => 2]], 'truncated' => false]);
+
+        $response = $this->getJson("/api/v1/bots/{$bot->id}/conversations/stats?days=14");
+
+        $response->assertOk()->assertJsonPath('data.total', 3)->assertJsonPath('data.missed.0.text', '오늘 점심 뭐 먹지?');
+        Http::assertSent(fn (Request $request): bool => $request->url() === "http://runtime.test/internal/bots/{$bot->id}/sessions/stats?days=14");
+    }
+
+    public function test_stats_days_are_kept_between_one_and_ninety_and_default_to_a_week(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['botId' => $bot->id, 'days' => 7, 'total' => 0, 'byOutcome' => [], 'missed' => [], 'truncated' => false]);
+
+        $this->getJson("/api/v1/bots/{$bot->id}/conversations/stats?days=9999")->assertOk();
+        $this->getJson("/api/v1/bots/{$bot->id}/conversations/stats")->assertOk();
+
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'stats?days=90'));
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'stats?days=7'));
+    }
+
+    public function test_stats_are_hidden_in_the_read_only_demo(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['botId' => $bot->id, 'missed' => [['text' => '다른 방문자의 말', 'count' => 1]]]);
+        config(['demo.read_only' => true]);
+
+        $this->getJson("/api/v1/bots/{$bot->id}/conversations/stats")->assertForbidden()->assertJsonPath('message', ConversationController::HIDDEN_IN_DEMO);
+
+        Http::assertNothingSent();
+    }
+
     public function test_one_conversation_is_read_with_its_messages_and_trace(): void
     {
         $bot = Bot::factory()->create();

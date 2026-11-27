@@ -24,6 +24,8 @@ class ConversationController extends Controller
 
     private const MAX_LIMIT = 100;
 
+    private const MAX_DAYS = 90;
+
     public function __construct(private readonly RuntimeClient $runtime) {}
 
     /** 이 봇의 최근 대화 목록(고객이 한 번이라도 입력한 것). */
@@ -32,6 +34,14 @@ class ConversationController extends Controller
         $limit = min(self::MAX_LIMIT, max(1, $request->integer('limit', 30)));
 
         return $this->read("/internal/bots/{$bot->id}/sessions", ['limit' => $limit]);
+    }
+
+    /** 최근 며칠의 대화를 결과별로 센 것과, 못 알아들은 말(대시보드 · 대화 기록 화면). */
+    public function stats(Request $request, Bot $bot): JsonResponse
+    {
+        $days = min(self::MAX_DAYS, max(1, $request->integer('days', 7)));
+
+        return $this->read("/internal/bots/{$bot->id}/sessions/stats", ['days' => $days]);
     }
 
     /** 대화 하나의 메시지와 실행 기록. 다른 봇의 대화는 보여 주지 않는다. */
