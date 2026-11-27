@@ -50,7 +50,7 @@ class ReadOnlyDemoTest extends TestCase
         config(['demo.read_only' => true]);
 
         $this->getJson('/api/v1/bots')->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson('/api/v1/health')->assertOk()->assertJsonPath('data.readOnly', true);
+        $this->getJson('/api/v1/health')->assertOk()->assertJsonPath('data.readOnly', true)->assertJsonPath('data.resettable', false);
     }
 
     public function test_read_only_demo_does_not_refuse_preview_requests(): void

@@ -20,6 +20,18 @@ class FlowApiTest extends TestCase
             ->assertJsonPath('data.php', PHP_VERSION);
     }
 
+    public function test_health_says_whether_the_demo_data_can_be_reset_here(): void
+    {
+        // 테스트 환경은 로컬이 아니다 — 되돌리기는 로컬 개발 환경에서만 쓸 수 있다
+        $this->getJson('/api/v1/health')->assertJsonPath('data.resettable', false);
+
+        $this->app['env'] = 'local';
+        $this->getJson('/api/v1/health')->assertJsonPath('data.resettable', true);
+
+        config(['demo.read_only' => true]);
+        $this->getJson('/api/v1/health')->assertJsonPath('data.resettable', false);
+    }
+
     public function test_bot_list_returns_prototype_seed(): void
     {
         $this->seed(PrototypeSeeder::class);
