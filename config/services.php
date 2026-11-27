@@ -32,6 +32,8 @@ return [
     'runtime' => [
         'url' => env('RUNTIME_URL'),
         'secret' => env('INTERNAL_SECRET'),
+        // 봇마다 남길 릴리스 수. 릴리스는 내용이 바뀔 때마다 한 벌씩 늘어나므로, 전달이 끝난 옛 것은 하루에 한 번 지운다. 0 이면 지우지 않는다
+        'keep_releases' => (int) env('RELEASE_KEEP', 20),
     ],
 
     // 언어 모델 — 말로 만들기(관리자 도구)에 쓴다. 키가 없으면 그 기능은 503 으로 쓸 수 없다고 알린다
