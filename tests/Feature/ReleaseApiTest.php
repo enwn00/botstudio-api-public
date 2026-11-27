@@ -136,7 +136,7 @@ class ReleaseApiTest extends TestCase
         $release = app(ReleasePublisher::class)->sync($bot, 'test');
 
         $this->assertSame(
-            ['botId', 'release', 'createdAt', 'reason', 'name', 'channels', 'skin', 'intro', 'nlu', 'intents', 'entities', 'flows'],
+            ['botId', 'release', 'createdAt', 'reason', 'name', 'channels', 'skin', 'intro', 'nlu', 'intents', 'entities', 'flows', 'knowledge'],
             array_keys((array) $release->snapshot),
         );
     }

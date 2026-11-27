@@ -37,6 +37,12 @@ class Bot extends Model
         return $this->hasMany(Flow::class)->orderBy('position')->orderBy('id');
     }
 
+    /** 지식 문서(초안 · 공개본) */
+    public function knowledgeDocs(): HasMany
+    {
+        return $this->hasMany(KnowledgeDoc::class)->orderBy('position')->orderBy('id');
+    }
+
     public function publishes(): HasMany
     {
         return $this->hasMany(FlowPublish::class)->orderByDesc('published_at')->orderByDesc('id');
