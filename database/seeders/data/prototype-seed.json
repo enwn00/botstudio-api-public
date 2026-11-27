@@ -2001,11 +2001,7 @@
               "type": "doc",
               "title": "문서에서 찾기",
               "cfg": {
-                "sources": [
-                  "환불규정.pdf",
-                  "이용안내.pdf",
-                  "요금표.pdf"
-                ],
+                "sources": ["refund_policy", "usage_guide", "price_table"],
                 "threshold": 0.75
               },
               "x": 300,
@@ -2072,11 +2068,7 @@
                 "type": "doc",
                 "title": "문서에서 찾기",
                 "cfg": {
-                  "sources": [
-                    "환불규정.pdf",
-                    "이용안내.pdf",
-                    "요금표.pdf"
-                  ],
+                  "sources": ["refund_policy", "usage_guide", "price_table"],
                   "threshold": 0.75
                 },
                 "x": 300,
@@ -2646,11 +2638,7 @@
               "type": "doc",
               "title": "문서에서 찾기",
               "cfg": {
-                "sources": [
-                  "환불규정.pdf",
-                  "이용안내.pdf",
-                  "요금표.pdf"
-                ],
+                "sources": [],
                 "threshold": 0.75
               },
               "x": 300,
@@ -2717,11 +2705,7 @@
                 "type": "doc",
                 "title": "문서에서 찾기",
                 "cfg": {
-                  "sources": [
-                    "환불규정.pdf",
-                    "이용안내.pdf",
-                    "요금표.pdf"
-                  ],
+                  "sources": [],
                   "threshold": 0.75
                 },
                 "x": 300,

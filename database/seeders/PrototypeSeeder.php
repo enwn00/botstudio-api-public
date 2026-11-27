@@ -5,15 +5,20 @@ namespace Database\Seeders;
 use App\Models\Bot;
 use App\Models\Flow;
 use App\Models\FlowPublish;
+use App\Models\KnowledgeDoc;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
  * 처음 데이터(가상의 공유오피스 고객센터 봇). data/prototype-seed.json 을 그대로 넣는다 — 인텐트 예시 · 엔터티 · 모듈 「본인 확인」 포함.
+ * 지식 문서는 data/knowledge/*.md 를 공개된 상태로 넣는다(KNOWLEDGE 의 봇에).
  * 봇이 하나라도 있으면 건너뛴다(컨테이너가 시작할 때마다 부르므로).
  */
 class PrototypeSeeder extends Seeder
 {
+    /** 봇 → [문서 키 → 문서 제목]. 본문은 data/knowledge/{문서 키}.md */
+    private const KNOWLEDGE = ['b1' => ['refund_policy' => '환불 규정', 'usage_guide' => '이용 안내', 'price_table' => '요금표']];
+
     public function run(): void
     {
         if (Bot::query()->exists()) {
@@ -52,6 +57,14 @@ class PrototypeSeeder extends Seeder
                 $flow->created_at = $this->time($flowData->updated);
                 $flow->updated_at = $this->time($flowData->updated);
                 $flow->save();
+            }
+            foreach (self::KNOWLEDGE[$bot->id] ?? [] as $docKey => $title) {
+                $markdown = (string) file_get_contents(__DIR__."/data/knowledge/{$docKey}.md");
+                KnowledgeDoc::create([
+                    'bot_id' => $bot->id, 'doc_key' => $docKey, 'title' => $title, 'body' => $markdown,
+                    'live_title' => $title, 'live_body' => $markdown, 'live_version' => 1, 'live_at' => now(),
+                    'position' => array_search($docKey, array_keys(self::KNOWLEDGE[$bot->id]), true),
+                ]);
             }
             foreach (array_reverse($data->history ?? []) as $history) {
                 $flowKey = collect($data->flows)->firstWhere('name', $history->flow)?->id ?? '';
