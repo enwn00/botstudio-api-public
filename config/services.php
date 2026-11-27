@@ -34,6 +34,13 @@ return [
         'secret' => env('INTERNAL_SECRET'),
     ],
 
+    // 언어 모델 — 말로 만들기(관리자 도구)에 쓴다. 키가 없으면 그 기능은 503 으로 쓸 수 없다고 알린다
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('LLM_MODEL', 'claude-opus-5-5'),
+        'timeout' => (float) env('LLM_DRAFT_TIMEOUT', 90),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

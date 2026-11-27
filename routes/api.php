@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AiDraftController;
 use App\Http\Controllers\Api\BotController;
 use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\FlowController;
@@ -34,6 +35,9 @@ Route::prefix('v1')->group(function (): void {
     Route::delete('/bots/{bot}/knowledge/{docKey}', [KnowledgeController::class, 'destroy']);
     Route::post('/bots/{bot}/knowledge/{docKey}/publish', [KnowledgeController::class, 'publish']);
     Route::get('/bots/{bot}/knowledge/{docKey}/chunks', [KnowledgeController::class, 'chunks']);
+
+    // 말로 만들기 — 문장으로 시나리오 초안 그래프를 만든다(저장하지 않음)
+    Route::post('/bots/{bot}/ai/draft', [AiDraftController::class, 'store']);
 
     // 미리보기 — 관리자 테스트 탭이 공개 전 초안을 대화 실행 서비스의 엔진으로 돌려 본다
     Route::post('/bots/{bot}/preview/sessions', [PreviewController::class, 'start']);
