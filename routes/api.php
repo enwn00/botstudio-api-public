@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AiDraftController;
 use App\Http\Controllers\Api\BotController;
+use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\FlowController;
 use App\Http\Controllers\Api\HealthController;
@@ -44,6 +45,10 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/bots/{bot}/preview/sessions/{sessionId}/input', [PreviewController::class, 'input']);
     Route::post('/bots/{bot}/preview/classify', [PreviewController::class, 'classify']);
     Route::post('/bots/{bot}/preview/knowledge', [PreviewController::class, 'knowledge']);
+
+    // 대화 기록 — 고객과 실제로 나눈 대화를 대화 실행 서비스에서 읽어 온다(읽기 전용 데모에서는 보여 주지 않는다)
+    Route::get('/bots/{bot}/conversations', [ConversationController::class, 'index']);
+    Route::get('/bots/{bot}/conversations/{sessionId}', [ConversationController::class, 'show']);
 
     // 처음 데이터로 되돌리기 — 로컬에서만
     Route::post('/demo/reset', [DemoController::class, 'reset']);
