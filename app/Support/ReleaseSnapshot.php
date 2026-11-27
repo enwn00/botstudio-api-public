@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Bot;
 use App\Models\Flow;
+use App\Models\KnowledgeDoc;
 
 /**
  * 공개 스냅샷 — 대화 실행 서비스에 넘기는 「지금 고객에게 나가야 하는 봇 한 벌」.
@@ -14,7 +15,7 @@ final class ReleaseSnapshot
     /**
      * 릴리스 번호와 상관없는 내용. 이것이 마지막 릴리스와 같으면 새 릴리스를 만들지 않는다.
      *
-     * @return array{name: string, channels: list<string>, skin: array<string, mixed>, intro: array<string, mixed>, nlu: array{ok: float, ask: float}, intents: list<array<string, mixed>>, entities: list<array<string, mixed>>, flows: list<array<string, mixed>>}
+     * @return array{name: string, channels: list<string>, skin: array<string, mixed>, intro: array<string, mixed>, nlu: array{ok: float, ask: float}, intents: list<array<string, mixed>>, entities: list<array<string, mixed>>, flows: list<array<string, mixed>>, knowledge: array{docs: list<array{id: string, title: string, ver: int}>, chunks: list<array{id: string, doc: string, heading: string, text: string, hash: string}>}}
      */
     public static function content(Bot $bot): array
     {
@@ -44,6 +45,24 @@ final class ReleaseSnapshot
                     'ver' => $flow->live_version,
                     'graph' => $flow->live_graph,
                 ])->values()->all(),
+            // 공개된 지식 문서의 공개본만, 조각으로 나눠 싣는다
+            'knowledge' => self::knowledge($bot->knowledgeDocs()->published()->get()->map(fn (KnowledgeDoc $doc): array => [
+                'id' => $doc->doc_key, 'title' => (string) $doc->live_title, 'body' => (string) $doc->live_body, 'ver' => (int) $doc->live_version,
+            ])->all()),
+        ];
+    }
+
+    /**
+     * 지식 문서들을 릴리스에 실을 모양으로 — 문서 목록과, 문서마다 나눈 조각(본문 · 제목 경로 · hash).
+     *
+     * @param  list<array{id: string, title: string, body: string, ver: int}>  $docs
+     * @return array{docs: list<array{id: string, title: string, ver: int}>, chunks: list<array{id: string, doc: string, heading: string, text: string, hash: string}>}
+     */
+    private static function knowledge(array $docs): array
+    {
+        return [
+            'docs' => array_map(fn (array $doc): array => ['id' => $doc['id'], 'title' => $doc['title'], 'ver' => $doc['ver']], $docs),
+            'chunks' => array_merge([], ...array_map(fn (array $doc): array => KnowledgeChunker::chunks($doc['id'], $doc['title'], $doc['body']), $docs)),
         ];
     }
 

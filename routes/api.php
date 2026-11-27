@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\BotController;
 use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\FlowController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\KnowledgeController;
 use App\Http\Controllers\Api\ReleaseController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +24,15 @@ Route::prefix('v1')->group(function (): void {
     Route::put('/bots/{bot}/flows/{flowKey}', [FlowController::class, 'update']);
     Route::delete('/bots/{bot}/flows/{flowKey}', [FlowController::class, 'destroy']);
     Route::post('/bots/{bot}/flows/{flowKey}/publish', [FlowController::class, 'publish']);
+
+    // 지식 문서 — 초안을 고치고 [공개]하면 조각으로 나뉘어 릴리스에 실린다
+    Route::get('/bots/{bot}/knowledge', [KnowledgeController::class, 'index']);
+    Route::post('/bots/{bot}/knowledge', [KnowledgeController::class, 'store']);
+    Route::post('/bots/{bot}/knowledge/upload', [KnowledgeController::class, 'upload']);
+    Route::put('/bots/{bot}/knowledge/{docKey}', [KnowledgeController::class, 'update']);
+    Route::delete('/bots/{bot}/knowledge/{docKey}', [KnowledgeController::class, 'destroy']);
+    Route::post('/bots/{bot}/knowledge/{docKey}/publish', [KnowledgeController::class, 'publish']);
+    Route::get('/bots/{bot}/knowledge/{docKey}/chunks', [KnowledgeController::class, 'chunks']);
 
     // 처음 데이터로 되돌리기 — 로컬에서만
     Route::post('/demo/reset', [DemoController::class, 'reset']);

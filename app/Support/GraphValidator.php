@@ -113,13 +113,33 @@ final class GraphValidator
     }
 
     /**
+     * 「문서 검색」 노드들이 찾을 문서(지식 문서 키). 비워 둔 노드는 공개된 문서 전부에서 찾으므로 넣지 않는다.
+     *
+     * @return list<string>
+     */
+    public static function docSources(mixed $graph): array
+    {
+        $keys = [];
+        foreach (is_object($graph) && is_array($graph->nodes ?? null) ? $graph->nodes : [] as $node) {
+            if (is_object($node) && ($node->type ?? null) === 'doc') {
+                foreach ((array) ($node->cfg->sources ?? []) as $key) {
+                    $keys[(string) $key] = true;
+                }
+            }
+        }
+
+        return array_map('strval', array_keys($keys));
+    }
+
+    /**
      * 공개를 막는 오류. 고객에게는 운영 버전만 나가므로, 다른 흐름은 운영 그래프(live)와 사용 여부를 기준으로 본다.
      *
      * @param  list<array{key: string, name: string, kind: string, active: bool, live: ?object}>  $flows  같은 봇의 흐름 전부(자기 포함)
      * @param  list<string>  $intentNames  같은 봇의 인텐트 이름
+     * @param  list<string>|null  $publishedDocs  같은 봇의 공개된 지식 문서 키. null 이면 「문서 검색」 노드를 보지 않는다
      * @return list<string>
      */
-    public static function publishErrors(object $graph, string $selfKey, string $kind, array $flows, array $intentNames): array
+    public static function publishErrors(object $graph, string $selfKey, string $kind, array $flows, array $intentNames, ?array $publishedDocs = null): array
     {
         $errors = self::structureErrors($graph);
         if ($errors !== []) {
@@ -149,6 +169,13 @@ final class GraphValidator
                         if (trim((string) ($inputs[$label] ?? '')) === '') {
                             $errors[] = "{$title}: 필수 입력 「{$label}」에 넣을 변수가 연결되지 않았습니다";
                         }
+                    }
+                }
+            }
+            if ($node->type === 'doc' && $publishedDocs !== null) {
+                foreach ((array) ($cfg->sources ?? []) as $key) {
+                    if (! in_array((string) $key, $publishedDocs, true)) {
+                        $errors[] = "{$title}: 찾을 문서 「{$key}」가 없거나 아직 공개되지 않았습니다. 지식 화면에서 문서를 공개하거나 노드에서 빼 주세요";
                     }
                 }
             }
