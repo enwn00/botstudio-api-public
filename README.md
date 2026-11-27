@@ -22,7 +22,18 @@
 | POST | `/bots/{bot}/flows` | 흐름 만들기 |
 | PUT | `/bots/{bot}/flows/{flowKey}` | 초안 저장 — 운영 버전은 그대로 |
 | DELETE | `/bots/{bot}/flows/{flowKey}` | 흐름 지우기(기본 흐름은 422) |
-| POST | `/bots/{bot}/flows/{flowKey}/publish` | 공개 — 검사 후 운영 버전 +1, 이력 추가. 막는 것: 구조 오류, 없는 인텐트 · 이미 공개된 시나리오와 같은 시작 인텐트, 없는 도구 · 빈 필수 입력, 공개 전이거나 꺼진 시나리오로 넘어가기, 공개 안 된 모듈 · 돌고 도는 호출 |
+| POST | `/bots/{bot}/flows/{flowKey}/publish` | 공개 — 검사 후 운영 버전 +1, 이력 추가. 막는 것: 구조 오류, 없는 인텐트 · 이미 공개된 시나리오와 같은 시작 인텐트, 없는 도구 · 빈 필수 입력, 공개 전이거나 꺼진 시나리오로 넘어가기, 공개 안 된 모듈 · 돌고 도는 호출, 없거나 공개 전인 문서를 찾는 문서 검색 노드 |
+| GET | `/bots/{bot}/knowledge` | 지식 문서 목록(초안 · 공개본 · 조각 수) |
+| POST | `/bots/{bot}/knowledge` | 문서 만들기(초안) — `id`(없으면 만듦) · `title` · `body`(마크다운) |
+| POST | `/bots/{bot}/knowledge/upload` | `.md` · `.txt` 파일(UTF-8, 200KB 까지)을 초안으로. 제목은 맨 위 `#` 제목, 없으면 파일 이름 |
+| PUT | `/bots/{bot}/knowledge/{docKey}` | 초안 저장 — 공개본은 그대로 |
+| POST | `/bots/{bot}/knowledge/{docKey}/publish` | 공개 — 공개본 +1, 릴리스가 새로 생김 |
+| DELETE | `/bots/{bot}/knowledge/{docKey}` | 지우기 — 공개된 시나리오의 문서 검색 노드가 찾고 있으면 422 |
+| GET | `/bots/{bot}/knowledge/{docKey}/chunks` | 초안을 나눈 조각 미리보기 |
+| POST | `/bots/{bot}/preview/sessions` · `/preview/sessions/{id}/input` | 테스트 탭 — 초안 스냅샷을 만들어 대화 실행 서비스의 미리보기로 넘긴다(릴리스와 상관없음) |
+| POST | `/bots/{bot}/preview/classify` | 문장들을 어디로 보낼지(의도 테스트 · 평가 세트 · 빠른 메뉴 확인) |
+| POST | `/bots/{bot}/preview/knowledge` | 검색 시험 — 초안 지식으로 찾은 조각 · 점수와 만든 답 |
+| POST | `/bots/{bot}/ai/draft` | 말로 만들기 — `prompt` · `tools` 로 Claude 가 그래프를 만들고 공개 검사로 본 뒤 돌려준다(저장하지 않음, 막히면 오류를 넣어 최대 2번 다시). 키(`ANTHROPIC_API_KEY`)가 없으면 503. 실제 키로 부르는 것은 보류(사용자 지시로 비공개 유지) |
 | POST | `/demo/reset` | 처음 데이터로 되돌리기(`APP_ENV=local` 에서만) |
 
 ## 구조
