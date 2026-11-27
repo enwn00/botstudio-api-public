@@ -93,7 +93,7 @@
             "entity": "pass_type"
           }
         ],
-        "answer": ""
+        "answer": "예약 시작 24시간 전까지 취소하면 전액, 24시간 이내에는 이용 요금의 50%를 돌려드리고, 예약 시각이 지난 뒤에는 돌려드리지 않아요. 환불 접수는 상담사가 도와드려요 — 「상담사」라고 입력해 주세요."
       },
       {
         "name": "회의실 예약",
@@ -142,7 +142,7 @@
             "entity": "sys.time"
           }
         ],
-        "answer": ""
+        "answer": "새 예약은 이 챗봇에서 아직 받지 않아요. 앱이나 웹에서 예약하실 수 있어요. 요금은 「회의실 요금」, 이미 한 예약을 바꾸려면 「예약 변경」이라고 입력해 주세요."
       },
       {
         "name": "이용 요금 문의",
@@ -196,6 +196,34 @@
         ],
         "slots": [],
         "answer": "안녕하세요! 예약 변경 · 환불 · 이용 안내를 도와드려요."
+      },
+      {
+        "name": "감사 인사",
+        "desc": "도움을 받고 건네는 감사 · 마무리 인사",
+        "examples": [
+          {
+            "text": "고마워요",
+            "trained": true
+          },
+          {
+            "text": "감사합니다",
+            "trained": true
+          },
+          {
+            "text": "고맙습니다",
+            "trained": true
+          },
+          {
+            "text": "도움이 됐어요",
+            "trained": true
+          },
+          {
+            "text": "수고하세요",
+            "trained": true
+          }
+        ],
+        "slots": [],
+        "answer": "도움이 되었다니 다행이에요. 더 궁금한 점이 있으면 편하게 물어봐 주세요."
       }
     ],
     "contexts": [
@@ -2001,7 +2029,11 @@
               "type": "doc",
               "title": "문서에서 찾기",
               "cfg": {
-                "sources": ["refund_policy", "usage_guide", "price_table"],
+                "sources": [
+                  "refund_policy",
+                  "usage_guide",
+                  "price_table"
+                ],
                 "threshold": 0.75
               },
               "x": 300,
@@ -2068,7 +2100,11 @@
                 "type": "doc",
                 "title": "문서에서 찾기",
                 "cfg": {
-                  "sources": ["refund_policy", "usage_guide", "price_table"],
+                  "sources": [
+                    "refund_policy",
+                    "usage_guide",
+                    "price_table"
+                  ],
                   "threshold": 0.75
                 },
                 "x": 300,
@@ -2304,6 +2340,10 @@
       [
         "안녕하세요",
         "인사"
+      ],
+      [
+        "고마워요",
+        "감사 인사"
       ]
     ],
     "evalRun": null,
