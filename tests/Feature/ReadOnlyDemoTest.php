@@ -64,6 +64,25 @@ class ReadOnlyDemoTest extends TestCase
         $this->assertNotSame(403, $response->status());
     }
 
+    public function test_read_only_demo_does_not_let_visitors_make_the_server_fetch_addresses_they_chose(): void
+    {
+        $bot = Bot::factory()->create();
+        config(['demo.read_only' => true, 'services.runtime.url' => 'http://runtime.test']);
+        Http::fake(['runtime.test/*' => Http::response(['sessionId' => 'p'.str_repeat('0', 32), 'messages' => []], 201)]);
+        $base = "/api/v1/bots/{$bot->id}/preview";
+
+        $node = ['type' => 'list', 'cfg' => ['from' => 'manual', 'html' => '<img src="{img}">', 'rows' => [['img' => 'https://attacker.example.test/x.png']]]];
+        foreach (['노드 미리보기' => $this->postJson("{$base}/node", ['node' => $node]), '도구 시험 호출' => $this->postJson("{$base}/tool", ['tool' => 'shop_search'])] as $what => $response) {
+            $this->assertSame(403, $response->status(), $what);
+            $this->assertSame(BlockWritesInReadOnlyDemo::NO_FETCH, $response->json('message'), $what);
+        }
+        Http::assertNothingSent();
+
+        // 테스트 대화는 되지만, 바깥 가져오기를 끈 채로 넘긴다(웹 콘텐츠를 가져오지 않고 이미지 주소도 서명하지 않는다)
+        $this->postJson("{$base}/sessions", ['flows' => []])->assertCreated();
+        Http::assertSent(fn ($request): bool => $request->url() === 'http://runtime.test/internal/preview/sessions' && $request['fetch'] === false);
+    }
+
     public function test_read_only_demo_limits_requests_per_visitor(): void
     {
         Bot::factory()->create();

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Bot;
 use App\Support\Drafting\DraftModel;
+use App\Support\Drafting\ScenarioDrafter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -45,6 +46,13 @@ class AiDraftApiTest extends TestCase
     private static function node(string $id, string $type, string $title, array $cfg, string $missing = ''): array
     {
         return ['id' => $id, 'type' => $type, 'title' => $title, 'cfg_json' => json_encode($cfg === [] ? new \stdClass : $cfg, JSON_UNESCAPED_UNICODE), 'missing' => $missing];
+    }
+
+    public function test_the_drafter_leaves_web_content_and_list_templates_to_the_admin(): void
+    {
+        $this->assertNotContains('web', ScenarioDrafter::NODE_TYPES, '웹 콘텐츠 노드는 말로 만들지 않는다');
+        $this->assertStringContainsString('웹 콘텐츠(페이지 가져오기) 노드는 만들지 않습니다', ScenarioDrafter::SYSTEM);
+        $this->assertStringContainsString('목록은 위 모양(보여 줄 칸 고르기)으로만 만듭니다', ScenarioDrafter::SYSTEM);
     }
 
     public function test_a_valid_draft_comes_back_as_a_graph_with_a_log(): void
