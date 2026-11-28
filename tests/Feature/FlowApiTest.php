@@ -40,10 +40,10 @@ class FlowApiTest extends TestCase
 
         $change = collect($response->json('data.0.flows'))->firstWhere('id', 'f_change');
         $this->assertSame('예약 변경', $change['name']);
-        $this->assertCount(15, $change['graph']['nodes']);
-        $this->assertSame(2, $change['live']['ver']);
-        $this->assertSame('11/10 18:20', $change['live']['at']);
-        $this->assertSame('회의실 예약', $response->json('data.0.history.0.flow'));
+        $this->assertCount(16, $change['graph']['nodes']);
+        $this->assertSame(3, $change['live']['ver']);
+        $this->assertSame('11/28 14:00', $change['live']['at']);
+        $this->assertSame('환불 요청', $response->json('data.0.history.0.flow'));
     }
 
     public function test_seeded_scenario_that_calls_the_module_can_be_published(): void
