@@ -63,8 +63,8 @@ class ListRules
             $key = $keys[$i];
             if (preg_match(self::FIELD_KEY, $key) !== 1) {
                 $out[] = "{$T}: 항목 값 이름 「{$key}」는 영문 소문자로 시작하고 영문 소문자 · 숫자 · 밑줄 30자까지입니다";
-            } elseif (str_starts_with($key, 'sys_') || str_ends_with($key, '_label') || $key === 'no') {
-                $out[] = "{$T}: 항목 값 이름 「{$key}」는 쓸 수 없습니다(sys_ 로 시작 · _label 로 끝 · no 는 예약)";
+            } elseif (str_starts_with($key, 'sys_') || str_ends_with($key, '_label')) {
+                $out[] = "{$T}: 항목 값 이름 「{$key}」는 쓸 수 없습니다(sys_ 로 시작하거나 _label 로 끝나는 이름은 예약)";
             }
             if (array_search($key, $keys, true) !== $i) {
                 $out[] = "{$T}: 항목 값 이름 「{$key}」가 겹칩니다";

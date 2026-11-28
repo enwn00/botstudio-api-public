@@ -55,6 +55,13 @@ class ListRulesTest extends TestCase
         $this->assertSame([], ListRules::errors((object) ['source' => 'reservations', 'columns' => ['when'], 'saveTo' => 'x'], '「옛 목록」'));
     }
 
+    public function test_a_tool_column_named_no_is_a_field_but_label_suffixes_are_reserved(): void
+    {
+        $fields = [...$this->cfg()['fields'], ['key' => 'no', 'label' => '번호', 'type' => 'text']];
+        $this->assertSame([], $this->errors(['fields' => $fields]));
+        $this->assertNotEmpty(preg_grep('/예약/', $this->errors(['fields' => [...$fields, ['key' => 'x_label', 'label' => 'x', 'type' => 'text']]])));
+    }
+
     public function test_limits_and_names(): void
     {
         $fields = $this->cfg()['fields'];
