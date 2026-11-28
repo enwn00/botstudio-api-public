@@ -95,6 +95,27 @@ final class GraphValidator
     }
 
     /**
+     * 저장을 막는 오류 — 구조 오류에 노드 설정의 저장 규칙(목록 노드의 상한 · 틀 · CSS, ListRules)을 더한다.
+     * 테스트 탭(미리보기)은 구조만 본다(만드는 중인 설정도 돌려 볼 수 있게 — 대화 실행 서비스가 그릴 때 다시 거른다).
+     *
+     * @return list<string>
+     */
+    public static function saveErrors(mixed $graph): array
+    {
+        $errors = self::structureErrors($graph);
+        if ($errors !== []) {
+            return $errors;
+        }
+        foreach ($graph->nodes as $node) {
+            if (($node->type ?? '') === 'list') {
+                $errors = [...$errors, ...ListRules::errors($node->cfg ?? null, '「'.($node->title ?? $node->id).'」')];
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * 그래프가 「모듈 호출」 노드로 부르는 모듈 키들.
      *
      * @return list<string>
@@ -160,7 +181,7 @@ final class GraphValidator
      */
     public static function publishErrors(object $graph, string $selfKey, string $kind, array $flows, array $intentNames, ?array $publishedDocs = null, array $toolInputs = []): array
     {
-        $errors = self::structureErrors($graph);
+        $errors = self::saveErrors($graph);
         if ($errors !== []) {
             return $errors;
         }

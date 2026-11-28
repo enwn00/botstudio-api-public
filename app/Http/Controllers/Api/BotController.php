@@ -36,7 +36,7 @@ class BotController extends Controller
         }
         $flows = is_array($body->flows ?? null) ? $body->flows : [];
         foreach ($flows as $index => $flow) {
-            $errors = GraphValidator::structureErrors($flow->graph ?? null);
+            $errors = GraphValidator::saveErrors($flow->graph ?? null);
             if ($errors !== []) {
                 $this->failWith("flows.$index", $errors);
             }
