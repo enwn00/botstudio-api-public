@@ -36,6 +36,7 @@ class BotSettings
                 'showTime' => true,
                 'placeholder' => '궁금하신 내용을 입력해 주세요',
             ],
+            'tools' => [],
             'intro' => [
                 'use' => true,
                 'greeting' => "안녕하세요.\n{$botName}\n상담 챗봇이에요.",
@@ -58,6 +59,7 @@ class BotSettings
         return [
             'skin' => array_merge($base['skin'], is_array($saved['skin'] ?? null) ? $saved['skin'] : []),
             'intro' => array_merge($base['intro'], is_array($saved['intro'] ?? null) ? $saved['intro'] : []),
+            'tools' => self::normalizeTools(is_array($saved['tools'] ?? null) ? $saved['tools'] : []),
         ];
     }
 
@@ -94,6 +96,124 @@ class BotSettings
                 if (! is_array($menu) || trim((string) ($menu['label'] ?? '')) === '' || trim((string) ($menu['say'] ?? '')) === '') {
                     $errors[] = '빠른 메뉴 '.($index + 1).'번: 버튼 이름과 보낼 말을 모두 넣어 주세요.';
                 }
+            }
+        }
+
+        if (array_key_exists('tools', $settings)) {
+            $errors = [...$errors, ...self::toolErrors($settings['tools'])];
+        }
+
+        return $errors;
+    }
+
+    /** 관리자가 등록하는 API 도구의 아이디 · 변수 이름 모양 */
+    private const TOOL_ID = '/^[a-z][a-z0-9_]{1,39}$/';
+
+    private const VAR_KEY = '/^[a-z][a-z0-9_]{0,39}$/';
+
+    /** 예시 도구(GraphValidator::PARTS)와 겹치면 안 되는 아이디 */
+    private const RESERVED_TOOL_IDS = ['member_find', 'reservation_list', 'reservation_change', 'reservation_create'];
+
+    /**
+     * 등록 API 도구를 저장할 모양으로(공백 정리 · 방식 대문자 · 없는 칸 채우기).
+     *
+     * @param  array<int, mixed>  $tools
+     * @return list<array<string, mixed>>
+     */
+    public static function normalizeTools(array $tools): array
+    {
+        $out = [];
+        foreach (array_values($tools) as $tool) {
+            if (! is_array($tool)) {
+                continue;
+            }
+            $method = strtoupper(trim((string) ($tool['method'] ?? 'GET')));
+            $out[] = [
+                'id' => trim((string) ($tool['id'] ?? '')),
+                'name' => trim((string) ($tool['name'] ?? '')),
+                'desc' => trim((string) ($tool['desc'] ?? '')),
+                'method' => in_array($method, ['GET', 'POST'], true) ? $method : 'GET',
+                'url' => trim((string) ($tool['url'] ?? '')),
+                'body' => (string) ($tool['body'] ?? ''),
+                'inputs' => array_values(array_map(fn (mixed $i): array => [
+                    'label' => trim((string) (is_array($i) ? ($i['label'] ?? '') : '')),
+                    'req' => (bool) (is_array($i) ? ($i['req'] ?? false) : false),
+                ], is_array($tool['inputs'] ?? null) ? $tool['inputs'] : [])),
+                'outputs' => array_values(array_map(function (mixed $o): array {
+                    $o = is_array($o) ? $o : [];
+                    $type = in_array($o['type'] ?? '', ['text', 'number', 'list'], true) ? $o['type'] : 'text';
+                    $row = ['key' => trim((string) ($o['key'] ?? '')), 'label' => trim((string) ($o['label'] ?? '')), 'type' => $type, 'path' => trim((string) ($o['path'] ?? ''))];
+                    if ($type === 'list') {
+                        $row['idPath'] = trim((string) ($o['idPath'] ?? '')) ?: 'id';
+                        $row['columns'] = array_values(array_map(fn (mixed $c): array => [
+                            'key' => trim((string) (is_array($c) ? ($c['key'] ?? '') : '')),
+                            'label' => trim((string) (is_array($c) ? ($c['label'] ?? '') : '')),
+                        ], is_array($o['columns'] ?? null) ? $o['columns'] : []));
+                    }
+
+                    return $row;
+                }, is_array($tool['outputs'] ?? null) ? $tool['outputs'] : [])),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function toolErrors(mixed $tools): array
+    {
+        if (! is_array($tools)) {
+            return ['API 도구 목록의 모양이 맞지 않습니다.'];
+        }
+        if (count($tools) > 20) {
+            return ['API 도구는 20개까지 등록할 수 있습니다.'];
+        }
+        $errors = [];
+        $ids = [];
+        foreach (self::normalizeTools($tools) as $n => $tool) {
+            $at = 'API 도구 '.($n + 1).'번'.($tool['name'] !== '' ? "(「{$tool['name']}」)" : '');
+            if (! preg_match(self::TOOL_ID, $tool['id']) || in_array($tool['id'], self::RESERVED_TOOL_IDS, true)) {
+                $errors[] = "{$at}: 아이디는 영문 소문자로 시작하는 영문 소문자 · 숫자 · 밑줄 2~40자로 넣어 주세요(예시 도구 아이디는 쓸 수 없음).";
+            } elseif (isset($ids[$tool['id']])) {
+                $errors[] = "{$at}: 아이디 「{$tool['id']}」가 겹칩니다.";
+            }
+            $ids[$tool['id']] = true;
+            if ($tool['name'] === '' || mb_strlen($tool['name']) > 40) {
+                $errors[] = "{$at}: 이름은 1~40자로 넣어 주세요.";
+            }
+            if (! preg_match('#^https?://[^\s]+$#', $tool['url']) || mb_strlen($tool['url']) > 500) {
+                $errors[] = "{$at}: 주소는 http:// 또는 https:// 로 시작하는 500자 이하로 넣어 주세요.";
+            }
+            if ($tool['method'] === 'POST' && $tool['body'] !== '' && json_decode(preg_replace('/\{[^{}]+\}/', 'x', $tool['body']) ?? '') === null) {
+                $errors[] = "{$at}: 본문은 JSON 으로 넣어 주세요({입력 이름} 자리는 문자열 안에).";
+            }
+            $labels = array_column($tool['inputs'], 'label');
+            if (in_array('', $labels, true) || count($labels) !== count(array_unique($labels))) {
+                $errors[] = "{$at}: 입력 이름은 비우거나 겹치게 둘 수 없습니다.";
+            }
+            preg_match_all('/\{([^{}]+)\}/', $tool['url'].' '.$tool['body'], $m);
+            foreach (array_unique($m[1]) as $slot) {
+                if (! in_array($slot, $labels, true)) {
+                    $errors[] = "{$at}: 주소 · 본문의 {{$slot}} 에 맞는 입력이 없습니다.";
+                }
+            }
+            if ($tool['outputs'] === []) {
+                $errors[] = "{$at}: 출력을 하나 이상 넣어 주세요.";
+            }
+            $keys = array_column($tool['outputs'], 'key');
+            foreach ($tool['outputs'] as $o) {
+                if (! preg_match(self::VAR_KEY, $o['key']) || $o['label'] === '') {
+                    $errors[] = "{$at}: 출력 변수는 영문 소문자로 시작하는 영문 소문자 · 숫자 · 밑줄로, 이름도 함께 넣어 주세요.";
+                    break;
+                }
+                if ($o['type'] === 'list' && ($o['columns'] === [] || in_array('', array_column($o['columns'], 'key'), true) || in_array('', array_column($o['columns'], 'label'), true))) {
+                    $errors[] = "{$at}: 목록 출력 「{$o['label']}」에 보여 줄 칸(항목 경로와 이름)을 하나 이상 넣어 주세요.";
+                }
+            }
+            if (count($keys) !== count(array_unique($keys))) {
+                $errors[] = "{$at}: 출력 변수 이름이 겹칩니다.";
             }
         }
 

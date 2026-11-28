@@ -19,9 +19,22 @@ final class GraphValidator
         'reservation_list' => ['회원번호'],
         'reservation_change' => ['예약번호', '바꿀 이용일시'],
         'reservation_create' => ['회원번호', '지점', '회의실 종류', '이용일', '시작 시간'],
-        'product_search' => ['검색어'],
-        'product_detail' => ['상품번호'],
     ];
+
+    /**
+     * 봇이 등록한 API 도구의 필수 입력 이름(도구 아이디 → 이름 목록).
+     *
+     * @return array<string, list<string>>
+     */
+    public static function botToolInputs(?array $settings): array
+    {
+        $out = [];
+        foreach (BotSettings::normalizeTools(is_array($settings['tools'] ?? null) ? $settings['tools'] : []) as $tool) {
+            $out[$tool['id']] = array_values(array_column(array_filter($tool['inputs'], fn (array $i): bool => $i['req']), 'label'));
+        }
+
+        return $out;
+    }
 
     /** 그래프의 시작 노드가 가리키는 인텐트 이름(없으면 빈 문자열). */
     public static function startIntent(mixed $graph): string
@@ -142,7 +155,10 @@ final class GraphValidator
      * @param  list<string>|null  $publishedDocs  같은 봇의 공개된 지식 문서 키. null 이면 「문서 검색」 노드를 보지 않는다
      * @return list<string>
      */
-    public static function publishErrors(object $graph, string $selfKey, string $kind, array $flows, array $intentNames, ?array $publishedDocs = null): array
+    /**
+     * @param  array<string, list<string>>  $toolInputs  봇이 등록한 API 도구와 그 필수 입력 이름(PARTS 와 함께 본다)
+     */
+    public static function publishErrors(object $graph, string $selfKey, string $kind, array $flows, array $intentNames, ?array $publishedDocs = null, array $toolInputs = []): array
     {
         $errors = self::structureErrors($graph);
         if ($errors !== []) {
@@ -163,7 +179,7 @@ final class GraphValidator
                 }
             }
             if ($node->type === 'tool') {
-                $required = self::PARTS[(string) ($cfg->part ?? '')] ?? null;
+                $required = $toolInputs[(string) ($cfg->part ?? '')] ?? self::PARTS[(string) ($cfg->part ?? '')] ?? null;
                 if ($required === null) {
                     $errors[] = "{$title}: API 도구가 없습니다";
                 } else {

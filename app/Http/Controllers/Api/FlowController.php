@@ -107,7 +107,7 @@ class FlowController extends Controller
         $graph = property_exists($body, 'graph') ? $body->graph : $flow->graph;
         $intentNames = array_column(BotNlu::fromStored($bot->intents ?? []), 'name');
         $publishedDocs = $bot->knowledgeDocs()->published()->pluck('doc_key')->all();
-        $errors = GraphValidator::publishErrors((object) $graph, $flow->flow_key, $flow->kind, $this->flowsOf($bot), $intentNames, $publishedDocs);
+        $errors = GraphValidator::publishErrors((object) $graph, $flow->flow_key, $flow->kind, $this->flowsOf($bot), $intentNames, $publishedDocs, GraphValidator::botToolInputs($bot->settings));
         if ($errors !== []) {
             $this->failWith('graph', $errors);
         }

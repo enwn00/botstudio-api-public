@@ -28,6 +28,7 @@ final class ReleaseSnapshot
             'channels' => array_values($bot->channels ?? []),
             'skin' => $settings['skin'],
             'intro' => $settings['intro'],
+            'tools' => $settings['tools'],
             'nlu' => ['ok' => $nlu['ok'], 'ask' => $nlu['ask']],
             'intents' => array_map(fn (array $intent): array => [
                 'name' => $intent['name'],

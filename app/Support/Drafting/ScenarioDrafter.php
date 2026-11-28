@@ -111,7 +111,7 @@ final class ScenarioDrafter
         $publishedDocs = $bot->knowledgeDocs()->published()->pluck('doc_key')->all();
 
         return array_values(array_filter(
-            GraphValidator::publishErrors($graph, 'ai_draft', Flow::SCENARIO, $flows, $intents, $publishedDocs),
+            GraphValidator::publishErrors($graph, 'ai_draft', Flow::SCENARIO, $flows, $intents, $publishedDocs, GraphValidator::botToolInputs($bot->settings)),
             fn (string $e): bool => ! str_contains($e, '이미 공개되어 있습니다') && ! array_filter($missingTitles, fn (string $t): bool => str_starts_with($e, $t.': API 도구가 없습니다')),
         ));
     }
