@@ -109,6 +109,20 @@ class FlowApiTest extends TestCase
             ->assertUnprocessable()->assertJsonFragment(['「고르기」: 항목 HTML 에 on… 이벤트 속성은 쓸 수 없습니다']);
     }
 
+    public function test_saving_refuses_a_web_node_whose_address_lets_a_variable_pick_the_site(): void
+    {
+        $flow = Flow::factory()->create();
+        $start = ['id' => 's', 'type' => 'start', 'title' => '시작', 'cfg' => ['intent' => '예약 변경'], 'x' => 0, 'y' => 0];
+        $web = fn (array $cfg): array => ['id' => 'w', 'type' => 'web', 'title' => '지점 상세', 'cfg' => $cfg, 'x' => 0, 'y' => 0];
+        $url = "/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}";
+
+        $this->putJson($url, ['graph' => ['nodes' => [$start, $web(['from' => 'url', 'url' => 'https://example.test/b/{branch_id}', 'selector' => 'main'])], 'edges' => []]])->assertOk();
+        $this->putJson($url, ['graph' => ['nodes' => [$start, $web(['from' => 'url', 'url' => 'https://{host}/b'])], 'edges' => []]])
+            ->assertUnprocessable()->assertJsonFragment(['「지점 상세」: {변수}는 주소의 경로 · 질의에만 넣을 수 있습니다(호스트에는 못 넣음)']);
+        $this->putJson($url, ['graph' => ['nodes' => [$start, $web(['from' => 'html', 'html' => '<p>안내</p>', 'selector' => 'a:hover'])], 'edges' => []]])
+            ->assertUnprocessable();
+    }
+
     public function test_publish_adds_version_and_history_without_touching_previous_draft(): void
     {
         $flow = Flow::factory()->create();
