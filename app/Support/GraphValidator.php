@@ -19,6 +19,8 @@ final class GraphValidator
         'reservation_list' => ['회원번호'],
         'reservation_change' => ['예약번호', '바꿀 이용일시'],
         'reservation_create' => ['회원번호', '지점', '회의실 종류', '이용일', '시작 시간'],
+        'product_search' => ['검색어'],
+        'product_detail' => ['상품번호'],
     ];
 
     /** 그래프의 시작 노드가 가리키는 인텐트 이름(없으면 빈 문자열). */
