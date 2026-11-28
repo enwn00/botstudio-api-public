@@ -27,7 +27,10 @@ class PreviewController extends Controller
 
     private const SESSION_PATTERN = '/^p[0-9a-f]{32}$/';
 
-    /** 엔진이 일하는 요청이라 릴리스 전달보다 넉넉히 기다린다(문서 답을 언어 모델이 만들 때를 생각한 값). */
+    /**
+     * 엔진이 일하는 요청이라 릴리스 전달보다 넉넉히 기다린다(문서 답을 언어 모델이 만들 때를 생각한 값).
+     * 실행 서비스의 한 턴 모델 대기 예산(LLM_TURN_BUDGET_MS, 기본 25초)보다 길어야 한다 — 실행 서비스 README 「시간 제한의 순서」.
+     */
     private const TIMEOUT_SECONDS = 30;
 
     public function __construct(private readonly RuntimeClient $runtime) {}
