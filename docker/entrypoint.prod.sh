@@ -32,6 +32,8 @@ else
   fi
   run php artisan config:cache
   run php artisan route:cache
+  # 관리자 계정을 환경 값(ADMIN_EMAIL · ADMIN_PASSWORD)으로 만들거나 맞춘다. 값이 없으면 만들지 않는다(로그인할 수 없다)
+  run php artisan admin:ensure --no-interaction
   # 릴리스가 없는 봇은 만들고, 못 보낸 릴리스를 대화 실행 서비스에 보낸다(아직 안 떠 있으면 스케줄러가 1분 뒤 다시 보낸다)
   run php artisan releases:deliver --sync --no-interaction || true
 fi
