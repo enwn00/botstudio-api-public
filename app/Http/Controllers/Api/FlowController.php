@@ -33,7 +33,7 @@ class FlowController extends Controller
             $this->failWith('id', ['이미 있는 시나리오 키입니다.']);
         }
         $name = $this->validName($body->name ?? '');
-        $errors = GraphValidator::structureErrors($body->graph ?? null);
+        $errors = GraphValidator::saveErrors($body->graph ?? null);
         if ($errors !== []) {
             $this->failWith('graph', $errors);
         }
@@ -66,7 +66,7 @@ class FlowController extends Controller
             $flow->active = (bool) $body->active;
         }
         if (property_exists($body, 'graph')) {
-            $errors = GraphValidator::structureErrors($body->graph);
+            $errors = GraphValidator::saveErrors($body->graph);
             if ($errors !== []) {
                 $this->failWith('graph', $errors);
             }

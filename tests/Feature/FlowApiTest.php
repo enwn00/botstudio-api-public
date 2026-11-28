@@ -93,6 +93,22 @@ class FlowApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonFragment(['시작 노드는 정확히 하나여야 합니다.']);
     }
 
+    public function test_saving_refuses_a_list_whose_css_or_template_breaks_the_rules_but_keeps_old_style_lists(): void
+    {
+        $flow = Flow::factory()->create();
+        $start = ['id' => 's', 'type' => 'start', 'title' => '시작', 'cfg' => ['intent' => '예약 변경'], 'x' => 0, 'y' => 0];
+        $list = fn (array $cfg): array => ['id' => 'l', 'type' => 'list', 'title' => '고르기', 'cfg' => $cfg, 'x' => 0, 'y' => 0];
+        $url = "/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}";
+        $base = ['from' => 'var', 'source' => 'reservations', 'html' => '<div>{when}</div>', 'css' => '', 'pick' => 'next'];
+
+        $this->putJson($url, ['graph' => ['nodes' => [$start, $list(['source' => 'reservations', 'title' => '옛 목록', 'columns' => ['when'], 'saveTo' => 'x'])], 'edges' => []]])->assertOk();
+        $this->putJson($url, ['graph' => ['nodes' => [$start, $list($base)], 'edges' => []]])->assertOk();
+        $this->putJson($url, ['graph' => ['nodes' => [$start, $list([...$base, 'css' => '@import url(https://e.test/a.css);'])], 'edges' => []]])
+            ->assertUnprocessable()->assertJsonFragment(['「고르기」: CSS 에는 @media · @supports 밖의 @규칙을 쓸 수 없습니다']);
+        $this->putJson($url, ['graph' => ['nodes' => [$start, $list([...$base, 'html' => '<img src="x" onerror="alert(1)">'])], 'edges' => []]])
+            ->assertUnprocessable()->assertJsonFragment(['「고르기」: 항목 HTML 에 on… 이벤트 속성은 쓸 수 없습니다']);
+    }
+
     public function test_publish_adds_version_and_history_without_touching_previous_draft(): void
     {
         $flow = Flow::factory()->create();
