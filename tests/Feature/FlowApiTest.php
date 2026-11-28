@@ -43,7 +43,21 @@ class FlowApiTest extends TestCase
         $this->assertCount(16, $change['graph']['nodes']);
         $this->assertSame(3, $change['live']['ver']);
         $this->assertSame('11/28 14:00', $change['live']['at']);
-        $this->assertSame('환불 요청', $response->json('data.0.history.0.flow'));
+        $this->assertSame('지점 둘러보기', $response->json('data.0.history.0.flow'));
+    }
+
+    public function test_seeded_branch_tour_uses_the_list_and_web_nodes_and_can_be_published_again(): void
+    {
+        $this->seed(PrototypeSeeder::class);
+
+        $tour = collect($this->getJson('/api/v1/bots')->json('data.0.flows'))->firstWhere('id', 'f_branches');
+        $types = array_column($tour['live']['graph']['nodes'], 'type');
+        $this->assertContains('list', $types);
+        $this->assertContains('web', $types);
+
+        // 처음 데이터의 목록 · 웹 콘텐츠 설정이 저장 규칙(ListRules · WebRules)을 통과한다 — 고치지 않고 다시 공개할 수 있다
+        $this->postJson('/api/v1/bots/b1/flows/f_branches/publish', ['memo' => '다시 공개'])
+            ->assertOk()->assertJsonPath('data.flow.live.ver', 2);
     }
 
     public function test_seeded_scenario_that_calls_the_module_can_be_published(): void
