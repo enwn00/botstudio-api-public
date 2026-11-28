@@ -43,7 +43,7 @@ class FlowApiTest extends TestCase
         $this->assertCount(15, $change['graph']['nodes']);
         $this->assertSame(2, $change['live']['ver']);
         $this->assertSame('11/10 18:20', $change['live']['at']);
-        $this->assertSame('예약 변경', $response->json('data.0.history.0.flow'));
+        $this->assertSame('회의실 예약', $response->json('data.0.history.0.flow'));
     }
 
     public function test_seeded_scenario_that_calls_the_module_can_be_published(): void
@@ -52,8 +52,9 @@ class FlowApiTest extends TestCase
 
         $response = $this->postJson('/api/v1/bots/b1/flows/f_booking/publish', ['memo' => '본인 확인 모듈 사용']);
 
-        $response->assertOk()->assertJsonPath('data.flow.live.ver', 1);
-        $this->assertSame(1, Flow::where('flow_key', 'f_booking')->firstOrFail()->live_version);
+        // 처음 데이터에서 이미 한 번 공개돼 있다(1판) — 다시 공개하면 2판이 된다
+        $response->assertOk()->assertJsonPath('data.flow.live.ver', 2);
+        $this->assertSame(2, Flow::where('flow_key', 'f_booking')->firstOrFail()->live_version);
     }
 
     public function test_seeder_does_not_run_twice(): void
