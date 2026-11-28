@@ -11,7 +11,7 @@ class ListRules
 {
     public const LIMITS = [
         'fields' => 10, 'rows' => 20, 'items' => 20, 'maps' => 10, 'codes' => 100, 'code' => 50, 'label' => 100, 'suffix' => 10, 'fieldLabel' => 40,
-        'text' => 500, 'html' => 4000, 'css' => 8000, 'value' => 200, 'url' => 2000, 'map' => 10, 'cfgBytes' => 60 * 1024,
+        'text' => 500, 'html' => 4000, 'css' => 8000, 'value' => 200, 'url' => 1000, 'map' => 10, 'cfgBytes' => 60 * 1024,
     ];
 
     public const LAYOUTS = ['vertical', 'carousel', 'grid'];
@@ -435,11 +435,38 @@ class ListRules
         if (preg_match('/^[>+~]/', $selector) === 1) {
             return "선택자 「{$selector}」 앞에 결합자(> + ~)를 쓸 수 없습니다";
         }
-        if (preg_match('/^\.lst(?![A-Za-z0-9_-])((?:[.#:\[][^\s>+~]*)*)\s*([>+~])?/u', $selector, $m) === 1 && in_array($m[2] ?? '', ['+', '~'], true)) {
+        if (in_array(self::boxCombinator($selector), ['+', '~'], true)) {
             return "선택자 「{$selector}」는 목록 상자 밖(이웃)을 가리킵니다";
         }
 
         return null;
+    }
+
+    /**
+     * 상자 선택자(.lst 로 시작)에서 상자 자신을 가리키는 첫 덩어리가 끝난 뒤의 결합자. 괄호 · 대괄호의 깊이를 세어
+     * :not(.a .b) · :is(.x, .y) 처럼 가짜 클래스 인자 안의 공백 · 결합자를 덩어리의 끝으로 보지 않는다(list.ts 의 boxCombinator 와 같다).
+     */
+    public static function boxCombinator(string $selector): ?string
+    {
+        if (preg_match('/^\.lst(?![A-Za-z0-9_-])/', $selector) !== 1) {
+            return null;
+        }
+        $depth = 0;
+        $length = strlen($selector);
+        $i = 4;
+        for (; $i < $length; $i++) {
+            $ch = $selector[$i];
+            if ($ch === '(' || $ch === '[') {
+                $depth++;
+            } elseif ($ch === ')' || $ch === ']') {
+                $depth = max(0, $depth - 1);
+            } elseif ($depth === 0 && (ctype_space($ch) || $ch === '>' || $ch === '+' || $ch === '~')) {
+                break;
+            }
+        }
+        $rest = ltrim(substr($selector, $i));
+
+        return $rest === '' ? null : $rest[0];
     }
 
     private static function str(mixed $v): string

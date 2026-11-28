@@ -124,6 +124,9 @@ class ListRulesTest extends TestCase
             '닫히지 않은 덩어리' => 'body { color: red',
             'behavior' => '.a { behavior: url(https://e.test/x.htc) }',
             '덩어리 밖 문장' => 'color: red;',
+            '가짜 클래스 인자 안의 공백 뒤 이웃(~)' => '.lst:not(.a .b) ~ * { display: none }',
+            '가짜 클래스 인자 안의 쉼표 · 공백 뒤 이웃(+)' => '.lst:is(.lst, .x .y) + * { color: red }',
+            '대괄호 안의 공백 뒤 이웃' => '.lst[data-x="a b"]~p { color: red }',
         ]);
     }
 
