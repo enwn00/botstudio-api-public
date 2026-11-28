@@ -11,7 +11,7 @@ use App\Models\Flow;
  */
 final class GraphValidator
 {
-    public const TYPES = ['start', 'message', 'choice', 'form', 'list', 'condition', 'set', 'jump', 'end', 'tool', 'handoff', 'doc', 'module'];
+    public const TYPES = ['start', 'message', 'choice', 'form', 'list', 'web', 'condition', 'set', 'jump', 'end', 'tool', 'handoff', 'doc', 'module'];
 
     /** API 도구와 그 필수 입력 이름. 화면의 catalog.ts(PARTS)와 같다. */
     public const PARTS = [
@@ -95,7 +95,7 @@ final class GraphValidator
     }
 
     /**
-     * 저장을 막는 오류 — 구조 오류에 노드 설정의 저장 규칙(목록 노드의 상한 · 틀 · CSS, ListRules)을 더한다.
+     * 저장을 막는 오류 — 구조 오류에 노드 설정의 저장 규칙(목록 노드의 상한 · 틀 · CSS 는 ListRules, 웹 콘텐츠의 주소 · 선택자 · 상한은 WebRules)을 더한다.
      * 테스트 탭(미리보기)은 구조만 본다(만드는 중인 설정도 돌려 볼 수 있게 — 대화 실행 서비스가 그릴 때 다시 거른다).
      *
      * @return list<string>
@@ -107,8 +107,12 @@ final class GraphValidator
             return $errors;
         }
         foreach ($graph->nodes as $node) {
+            $name = '「'.($node->title ?? $node->id).'」';
             if (($node->type ?? '') === 'list') {
-                $errors = [...$errors, ...ListRules::errors($node->cfg ?? null, '「'.($node->title ?? $node->id).'」')];
+                $errors = [...$errors, ...ListRules::errors($node->cfg ?? null, $name)];
+            }
+            if (($node->type ?? '') === 'web') {
+                $errors = [...$errors, ...WebRules::errors($node->cfg ?? null, $name)];
             }
         }
 
