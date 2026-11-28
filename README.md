@@ -33,7 +33,9 @@
 | POST | `/bots/{bot}/knowledge/{docKey}/publish` | 공개 — 공개본 +1, 릴리스가 새로 생김 |
 | DELETE | `/bots/{bot}/knowledge/{docKey}` | 지우기 — 공개된 시나리오의 문서 검색 노드가 찾고 있으면 422 |
 | GET | `/bots/{bot}/knowledge/{docKey}/chunks` | 초안을 나눈 조각 미리보기 |
-| POST | `/bots/{bot}/preview/sessions` · `/preview/sessions/{id}/input` | 테스트 탭 — 초안 스냅샷을 만들어 대화 실행 서비스의 미리보기로 넘긴다(릴리스와 상관없음) |
+| POST | `/bots/{bot}/preview/sessions` · `/preview/sessions/{id}/input` | 테스트 탭 — 초안 스냅샷을 만들어 대화 실행 서비스의 미리보기로 넘긴다(릴리스와 상관없음). 읽기 전용 데모에서는 「바깥 가져오기 끔」(`fetch: false`)을 붙여 넘긴다 — 저장하지 않은 웹 콘텐츠 주소 · 이미지 주소를 서버가 가져오지 않는다 |
+| POST | `/bots/{bot}/preview/node` | 노드 하나의 미리보기(목록 설정 창) — 저장하기 전의 노드 설정과 시험 값으로 고객에게 보일 메시지. 읽기 전용 데모에서는 403 |
+| POST | `/bots/{bot}/preview/tool` | 등록 도구 시험 호출(목록 설정 창) — 저장된 봇 설정의 도구를 시험 값으로 부른다. 읽기 전용 데모에서는 403 |
 | POST | `/bots/{bot}/preview/classify` | 문장들을 어디로 보낼지(의도 테스트 · 평가 세트 · 빠른 메뉴 확인) |
 | POST | `/bots/{bot}/preview/knowledge` | 검색 시험 — 초안 지식으로 찾은 조각 · 점수와 만든 답 |
 | POST | `/bots/{bot}/ai/draft` | 말로 만들기 — `prompt` · `tools` 로 Claude 가 그래프를 만들고 공개 검사로 본 뒤 돌려준다(저장하지 않음, 막히면 오류를 넣어 최대 2번 다시). 키(`ANTHROPIC_API_KEY`)가 없으면 503. 실제 키로 부르는 것은 보류(사용자 지시로 비공개 유지) |
@@ -50,12 +52,12 @@ app/Models/                  Bot · Flow · FlowPublish · BotRelease
 app/Console/Commands/        DeliverReleases(`releases:deliver`) · PruneReleases(`releases:prune`)
 routes/console.php           스케줄 — 1분마다 `releases:deliver`, 하루에 한 번 `releases:prune`(겹쳐 돌리지 않음)
 app/Support/                 ReleaseSnapshot(공개 스냅샷 만들기) · ReleasePublisher(릴리스 저장 · 실행 서비스로 보내기)
-                             GraphValidator(그래프 · 모듈 호출 검사) · BotNlu(인텐트 · 엔터티 · 추론 기준의 모양과 검사, 학습)
+                             GraphValidator(그래프 · 모듈 호출 검사) · ListRules(목록 노드의 상한 · 틀 · CSS 저장 규칙 — 대화 실행 서비스의 list.ts 와 같다) · BotNlu(인텐트 · 엔터티 · 추론 기준의 모양과 검사, 학습)
                              BotSettings(스킨 · 인트로 기본값과 검사) · DisplayTime
 database/migrations/         bots · flows · flow_publishes · bots.settings · bots.entities · bots.nlu · bot_releases
 database/seeders/            PrototypeSeeder + data/prototype-seed.json
 tests/Feature/               HTTP 로 부르는 테스트 — Flow · Nlu · Module · PublishCheck · Release · Settings · ReleaseSchedule
-tests/Unit/Support/          HTTP · DB 없이 보는 검사 규칙 — GraphValidator · BotNlu · BotSettings
+tests/Unit/Support/          HTTP · DB 없이 보는 검사 규칙 — GraphValidator · ListRules · BotNlu · BotSettings
 docker/                      개발용 이미지(php-fpm) · entrypoint
 .github/workflows/           CI — pint 와 테스트
 ```

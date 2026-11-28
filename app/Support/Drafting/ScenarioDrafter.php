@@ -16,6 +16,7 @@ final class ScenarioDrafter
 {
     public const MAX_RETRIES = 2;
 
+    /** 말로 만들기가 쓰는 노드 종류. 웹 콘텐츠(web)는 넣지 않는다 — 가져올 주소 · 영역은 관리자가 정한다(목록도 옛 모양으로만 만든다) */
     public const NODE_TYPES = ['start', 'message', 'choice', 'form', 'list', 'condition', 'set', 'jump', 'module', 'end', 'tool', 'handoff', 'doc'];
 
     public function __construct(private readonly DraftModel $model) {}
@@ -173,6 +174,8 @@ final class ScenarioDrafter
           handoff {"message","pass":[변수 key]} → 연결됨, 상담 시간 아님 · doc {"sources":[]} → 답함, 근거 없음 · end {"text"} → (출구 없음)
         - 입력 폼 항목의 key 와 도구 출력 key 가 변수가 됩니다. 도구 입력에는 그 노드보다 앞에서 만든 변수만 넣습니다.
         - 목록에 없는 API 도구가 필요하면 지어내지 말고 type "tool", cfg {"part":"","inputs":{}}, missing 에 필요한 도구 이름을 씁니다. 그 밖의 노드는 missing 을 빈 문자열로 둡니다.
+        - 목록은 위 모양(보여 줄 칸 고르기)으로만 만듭니다. 항목 틀(HTML · CSS) · 직접 입력 · 코드 값 바꾸기 · 누른 값 넘기기는 관리자가 목록 설정 창에서 정합니다.
+        - 웹 콘텐츠(페이지 가져오기) 노드는 만들지 않습니다 — 가져올 주소와 보여 줄 영역은 관리자가 정합니다. 필요하면 message 로 「여기에 웹 콘텐츠 노드를 두세요」라고 적습니다.
         - 정상이 아닌 출구(대상 없음 · 0건 · 시스템 오류 등)는 비워 두어도 됩니다(관리자가 정합니다).
         - 노드 id 는 n1, n2 … 처럼 짧게, 제목(title)은 쉬운 한국어로 씁니다.
         TXT;

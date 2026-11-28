@@ -18,6 +18,8 @@ class BlockWritesInReadOnlyDemo
 
     public const TOO_MANY = '잠시 요청이 너무 많아요. 조금 뒤에 다시 시도해 주세요.';
 
+    public const NO_FETCH = '읽기 전용 데모에서는 설정 창의 미리보기 · 시험 호출을 쓸 수 없습니다. 테스트 대화로 확인해 주세요.';
+
     /**
      * @param  Closure(Request): (Response)  $next
      */
@@ -28,6 +30,10 @@ class BlockWritesInReadOnlyDemo
         }
         if (! $request->isMethodSafe() && ! $this->isPreview($request)) {
             return response()->json(['message' => self::MESSAGE], 403);
+        }
+        // 설정 창의 미리보기 · 도구 시험 호출은 저장하지 않은 설정(주소 · 이미지)으로 서버가 바깥을 부를 수 있다 — 로그인하지 않은 방문자에게는 열지 않는다
+        if ($this->fetchesOutside($request)) {
+            return response()->json(['message' => self::NO_FETCH], 403);
         }
         $limit = (int) config('demo.rate_limit_per_minute');
         if ($limit > 0) {
@@ -52,7 +58,16 @@ class BlockWritesInReadOnlyDemo
         return $forwarded === [] ? (string) $request->ip() : (string) end($forwarded);
     }
 
-    /** 미리보기는 저장하지 않고 대화 실행 서비스의 엔진으로 돌려 보기만 한다 — 읽기 전용에서도 된다. */
+    /** 노드 하나의 미리보기 · 도구 시험 호출 — 방문자가 보낸 설정으로 서버가 바깥 주소를 가져올 수 있는 길 */
+    private function fetchesOutside(Request $request): bool
+    {
+        return $request->isMethod('POST') && ($request->is('api/v1/bots/*/preview/node') || $request->is('api/v1/bots/*/preview/tool'));
+    }
+
+    /**
+     * 미리보기는 저장하지 않고 대화 실행 서비스의 엔진으로 돌려 보기만 한다 — 읽기 전용에서도 된다.
+     * 테스트 대화는 설계 서비스가 「바깥 가져오기 끔」을 붙여 넘긴다(PreviewController).
+     */
     private function isPreview(Request $request): bool
     {
         return $request->isMethod('POST') && $request->is('api/v1/bots/*/preview/*');

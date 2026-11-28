@@ -43,6 +43,7 @@ class PreviewController extends Controller
             'snapshot' => $snapshot,
             'from' => $from,
             'toolResults' => $body->toolResults ?? new \stdClass,
+            ...$this->fetchFlag(),
         ]);
     }
 
@@ -70,6 +71,52 @@ class PreviewController extends Controller
             'snapshot' => ReleaseSnapshot::preview($bot, $this->draftFlows($body)),
             'texts' => $body->texts ?? null,
         ]);
+    }
+
+    /**
+     * 노드 하나의 미리보기 — 목록 설정 창이 저장하기 전의 설정과 시험 값으로 고객에게 보일 메시지를 본다.
+     * 읽기 전용 데모에서는 미들웨어가 막는다(방문자가 고른 주소를 서버가 가져오지 않게).
+     */
+    public function node(Request $request, Bot $bot): JsonResponse
+    {
+        $body = $this->jsonBody($request);
+        $node = $body->node ?? null;
+        if (! is_object($node) || ! in_array($node->type ?? null, ['list', 'web'], true) || ! is_object($node->cfg ?? null)) {
+            $this->failWith('node', ['node 는 목록 · 웹 콘텐츠 노드({ type, cfg })여야 합니다.']);
+        }
+
+        return $this->forward('/internal/preview/node', [
+            'snapshot' => ReleaseSnapshot::preview($bot, $this->draftFlows($body)),
+            'node' => $node,
+            'vars' => is_object($body->vars ?? null) ? $body->vars : new \stdClass,
+            ...$this->fetchFlag(),
+        ]);
+    }
+
+    /** 등록 도구 시험 호출 — 목록 설정 창이 도구가 실제로 돌려주는 항목으로 미리 본다. 도구 정의는 저장된 봇 설정에서만 읽는다. */
+    public function tool(Request $request, Bot $bot): JsonResponse
+    {
+        $body = $this->jsonBody($request);
+        if (! is_string($body->tool ?? null) || $body->tool === '') {
+            $this->failWith('tool', ['시험 호출할 도구를 고르세요.']);
+        }
+
+        return $this->forward('/internal/preview/tool', [
+            'snapshot' => ReleaseSnapshot::preview($bot),
+            'tool' => $body->tool,
+            'inputs' => is_object($body->inputs ?? null) ? $body->inputs : new \stdClass,
+        ]);
+    }
+
+    /**
+     * 읽기 전용 데모에서는 「바깥 가져오기 끔」을 붙인다 — 로그인하지 않은 방문자가 저장하지 않은 설정(웹 콘텐츠 주소 · 이미지 주소)을 보내도
+     * 대화 실행 서비스가 그 주소를 가져오지 않는다.
+     *
+     * @return array{fetch?: false}
+     */
+    private function fetchFlag(): array
+    {
+        return config('demo.read_only') ? ['fetch' => false] : [];
     }
 
     /** 검색 시험 — 지식 화면에서 질문 하나로 찾은 조각 · 점수와 만든 답을 본다(초안 문서 포함). */

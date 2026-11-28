@@ -120,6 +120,41 @@ class PreviewApiTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_node_preview_sends_the_unsaved_node_and_trial_values(): void
+    {
+        $this->runtimeAnswers(['messages' => [], 'port' => '고름', 'trace' => []]);
+        $flow = Flow::factory()->create(['flow_key' => 'f_change']);
+        $node = ['id' => 'l', 'type' => 'list', 'title' => '고르기', 'cfg' => ['from' => 'var', 'source' => 'items', 'html' => '<b>{name}</b>']];
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/node", ['node' => $node, 'vars' => ['items' => [['name' => '강남점']]]])
+            ->assertOk()->assertJsonPath('data.port', '고름');
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/preview/node'
+            && $request['node']['cfg']['html'] === '<b>{name}</b>'
+            && $request['vars'] === ['items' => [['name' => '강남점']]]
+            && ! array_key_exists('fetch', $request->data())
+            && $request['snapshot']['botId'] === $flow->bot_id);
+    }
+
+    public function test_node_preview_only_takes_list_or_web_nodes(): void
+    {
+        $this->runtimeAnswers([]);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/node", ['node' => ['type' => 'message', 'cfg' => ['text' => 'x']]])->assertUnprocessable();
+        Http::assertNothingSent();
+    }
+
+    public function test_tool_trial_sends_the_tool_and_inputs_with_saved_settings(): void
+    {
+        $this->runtimeAnswers(['result' => '성공', 'vars' => ['products' => []]]);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/tool", ['tool' => 'shop_search', 'inputs' => ['검색어' => '코트']])
+            ->assertOk()->assertJsonPath('data.result', '성공');
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/preview/tool'
+            && $request['tool'] === 'shop_search' && $request['inputs'] === ['검색어' => '코트']);
+    }
+
     public function test_classify_sends_the_texts_with_a_draft_snapshot(): void
     {
         $this->runtimeAnswers(['results' => [['text' => '예약 변경할게요', 'kind' => 'intent']]]);
