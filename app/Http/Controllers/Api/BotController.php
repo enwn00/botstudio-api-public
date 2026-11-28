@@ -104,7 +104,12 @@ class BotController extends Controller
         }
         $this->applyNlu($bot, $body);
         if (property_exists($body, 'settings')) {
-            $bot->settings = $this->settingsFrom($body);
+            $next = $this->settingsFrom($body) ?? [];
+            // 스킨 · 인트로만 저장할 때 등록 API 도구가 지워지지 않게(도구는 API 도구 화면에서 따로 저장한다)
+            if (! array_key_exists('tools', $next) && is_array($bot->settings['tools'] ?? null)) {
+                $next['tools'] = $bot->settings['tools'];
+            }
+            $bot->settings = $next;
         }
         $bot->save();
         // 고객에게 나가는 내용(이름 · 스킨 · 인트로 · 엔터티 · 추론 기준)이 바뀌었을 때만 새 릴리스가 생긴다
@@ -205,6 +210,11 @@ class BotController extends Controller
         $settings = $this->toArray($body->settings);
         $this->failIfAny('settings', BotSettings::errors($settings));
 
-        return array_intersect_key($settings, ['skin' => true, 'intro' => true]);
+        $settings = array_intersect_key($settings, ['skin' => true, 'intro' => true, 'tools' => true]);
+        if (array_key_exists('tools', $settings)) {
+            $settings['tools'] = BotSettings::normalizeTools(is_array($settings['tools']) ? $settings['tools'] : []);
+        }
+
+        return $settings;
     }
 }
