@@ -34,6 +34,8 @@ fi
 
 php artisan migrate --force --no-interaction
 php artisan db:seed --class=PrototypeSeeder --force --no-interaction
+# 관리자 계정을 환경 값(ADMIN_EMAIL · ADMIN_PASSWORD)으로 만들거나 맞춘다
+php artisan admin:ensure --no-interaction
 # 릴리스가 없는 봇은 만들고, 못 보낸 릴리스를 대화 실행 서비스에 보낸다(아직 안 떠 있으면 다음 저장 때 다시 보낸다)
 php artisan releases:deliver --sync --no-interaction || true
 
