@@ -13,12 +13,16 @@ final class GraphValidator
 {
     public const TYPES = ['start', 'message', 'choice', 'form', 'list', 'web', 'condition', 'set', 'jump', 'end', 'tool', 'handoff', 'doc', 'module'];
 
-    /** API 도구와 그 필수 입력 이름. 화면의 catalog.ts(PARTS)와 같다. */
+    /** API 도구와 그 필수 입력 이름. 화면의 catalog.ts(PARTS · 예시 API 도구 SAMPLE_TOOLS)와 같다. */
     public const PARTS = [
         'member_find' => ['회원 유형'],
         'reservation_list' => ['회원번호'],
         'reservation_change' => ['예약번호', '바꿀 이용일시'],
         'reservation_create' => ['회원번호', '지점', '회의실 종류', '이용일', '시작 시간'],
+        'sample_branches' => [],
+        'sample_rooms' => ['지점'],
+        'sample_address' => ['검색어'],
+        'sample_coupon' => ['쿠폰 번호'],
     ];
 
     /**
