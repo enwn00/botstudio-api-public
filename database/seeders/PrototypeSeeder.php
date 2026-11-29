@@ -80,6 +80,58 @@ class PrototypeSeeder extends Seeder
         }
     }
 
+    /**
+     * 이미 있는 예시 봇에 처음 데이터의 새 시나리오 · 인텐트만 더한다(demo:catch-up) — 「처음 데이터로 되돌리기」는 봇을 모두 지우므로,
+     * 다른 봇(새로 만든 봇 · 다른 작업의 봇)을 남긴 채 처음 데이터에 새로 생긴 것만 따라잡을 때 쓴다.
+     * 있는 시나리오(같은 flow_key) · 인텐트(같은 이름)는 고치지 않고, DB 에 없는 예시 봇은 만들지 않는다.
+     *
+     * @return array<string, array{intents: list<string>, flows: list<string>}> 봇마다 더한 것
+     */
+    public function addMissing(): array
+    {
+        $added = [];
+        foreach (json_decode(file_get_contents(__DIR__.'/data/prototype-seed.json')) as $data) {
+            $bot = Bot::find($data->id);
+            if (! $bot) {
+                continue;
+            }
+            $names = array_column($bot->intents ?? [], 'name');
+            $newIntents = array_values(array_filter($this->toArray($data->intents), fn (array $i): bool => ! in_array($i['name'], $names, true)));
+            if ($newIntents !== []) {
+                $bot->intents = [...($bot->intents ?? []), ...$newIntents];
+                $bot->save();
+            }
+            $keys = $bot->flows()->pluck('flow_key')->all();
+            $position = (int) $bot->flows()->max('position');
+            $newFlows = [];
+            foreach ($data->flows as $flowData) {
+                if (in_array($flowData->id, $keys, true)) {
+                    continue;
+                }
+                $flow = new Flow([
+                    'bot_id' => $bot->id, 'flow_key' => $flowData->id, 'name' => $flowData->name, 'kind' => $flowData->kind, 'active' => (bool) $flowData->active,
+                    'graph' => $flowData->graph, 'live_version' => $flowData->live->ver ?? null, 'live_graph' => $flowData->live->graph ?? null,
+                    'live_at' => isset($flowData->live) ? $this->time($flowData->live->at) : null, 'position' => ++$position,
+                ]);
+                $flow->save();
+                $newFlows[] = $flowData->name;
+            }
+            foreach (array_reverse($data->history ?? []) as $history) {
+                if (in_array($history->flow, $newFlows, true)) {
+                    FlowPublish::create([
+                        'bot_id' => $bot->id, 'flow_key' => collect($data->flows)->firstWhere('name', $history->flow)?->id ?? '',
+                        'flow_name' => $history->flow, 'version' => $history->ver, 'memo' => $history->memo ?? '', 'published_at' => $this->time($history->at),
+                    ]);
+                }
+            }
+            if ($newIntents !== [] || $newFlows !== []) {
+                $added[$bot->id] = ['intents' => array_column($newIntents, 'name'), 'flows' => $newFlows];
+            }
+        }
+
+        return $added;
+    }
+
     /** 시안의 '11/10 18:20' 은 2026년으로 읽고, '방금' 같은 말은 지금으로 둔다. */
     private function time(?string $text): Carbon
     {
