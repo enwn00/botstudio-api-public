@@ -153,6 +153,8 @@ class BotSettings
 
                     return $row;
                 }, is_array($tool['outputs'] ?? null) ? $tool['outputs'] : [])),
+                // 고객이 적은 값을 그대로 보낸다(입력 폼의 제출 시 검증 · API 선택지 · 주소 찾기) — 켠 도구에만 둔다(끄면 가려 보낸다)
+                ...(($tool['raw'] ?? false) === true ? ['raw' => true] : []),
             ];
         }
 
