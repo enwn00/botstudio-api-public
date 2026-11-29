@@ -41,7 +41,8 @@
 | POST | `/bots/{bot}/ai/draft` | 말로 만들기 — `prompt` · `tools` 로 Claude 가 그래프를 만들고 공개 검사로 본 뒤 돌려준다(저장하지 않음, 막히면 오류를 넣어 최대 2번 다시). 키(`ANTHROPIC_API_KEY`)가 없으면 503. 실제 키로 부르는 것은 보류(사용자 지시로 비공개 유지) |
 | GET | `/bots/{bot}/conversations` · `/bots/{bot}/conversations/{sessionId}` | 대화 기록 — 고객과 실제로 나눈 대화의 목록과, 대화 하나의 메시지 · 실행 기록. 대화 실행 서비스에서 읽어 온다(다른 봇의 대화는 404). 읽기 전용 데모에서는 403 |
 | GET | `/bots/{bot}/conversations/stats?days=7` | 최근 며칠의 대화를 결과별로 센 것과 못 알아들은 말(가려서, 많이 나온 순). 읽기 전용 데모에서는 403 |
-| POST | `/demo/reset` | 처음 데이터로 되돌리기(`APP_ENV=local` 에서만) |
+| GET | `/demo/reset` | 되돌리면 다시 넣을 예시 봇 · 그대로 남는 봇(`APP_ENV=local` 에서만) |
+| POST | `/demo/reset` | 처음 데이터로 되돌리기 — 예시 봇만 다시 넣고 다른 봇은 남김(`APP_ENV=local` 에서만) |
 
 ## 구조
 

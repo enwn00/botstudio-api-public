@@ -61,7 +61,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/bots/{bot}/conversations/stats', [ConversationController::class, 'stats']);
         Route::get('/bots/{bot}/conversations/{sessionId}', [ConversationController::class, 'show']);
 
-        // 처음 데이터로 되돌리기 — 로컬에서만
+        // 처음 데이터로 되돌리기 — 로컬에서만. 예시 봇만 다시 넣고 다른 봇은 남긴다(GET 은 확인 창에 보일 목록)
+        Route::get('/demo/reset', [DemoController::class, 'plan']);
         Route::post('/demo/reset', [DemoController::class, 'reset']);
     });
 });
