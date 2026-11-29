@@ -40,6 +40,26 @@ class FormRulesTest extends TestCase
         $this->assertSame([], FormRules::errors(['fields' => []], self::T), '만드는 중인 빈 폼은 저장할 수 있다');
     }
 
+    public function test_new_field_rules_match_the_runtime_sentences(): void
+    {
+        $cats = [['value' => 'A', 'label' => '회의실'], ['value' => 'B', 'label' => '라운지']];
+        $subs = [['value' => 'A1', 'label' => '소회의실', 'parent' => 'A'], ['value' => 'A2', 'label' => '대회의실', 'parent' => 'A'], ['value' => 'B1', 'label' => '자유석', 'parent' => 'B']];
+        $this->assertTrue($this->has(['fields' => [$this->field(['key' => 'sub', 'type' => 'select', 'parent' => 'cat', 'choices' => $subs])]], '상위 항목은 앞에 있는 선택 항목만'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['key' => 'cat', 'type' => 'radio', 'choices' => $cats]), $this->field(['key' => 'sub', 'label' => '세부', 'type' => 'select', 'parent' => 'cat', 'choices' => [['value' => 'X1', 'label' => '엑스', 'parent' => 'X']]])]], '상위값 「X」가 「이름」의 저장값에 없습니다'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['type' => 'radio', 'choices' => [['value' => 'a', 'label' => '가', 'parent' => 'p']]])]], '상위 항목을 고르지 않았습니다'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['type' => 'radio', 'choices' => $cats, 'mask' => 'name'])]], '마스킹을 쓸 수 없습니다'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['keepRaw' => true])]], '마스킹을 고른 항목만 원본을'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['type' => 'phone_verify', 'verify' => ['tries' => 11]])]], '인증 설정은 횟수 1~10'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['key' => 'k', 'type' => 'radio', 'choices' => $cats]), $this->field(['visible' => ['target' => 'k', 'op' => 'in', 'value' => '', 'values' => []]])]], '값을 하나 이상'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['type' => 'radio', 'choices' => $cats, 'columns' => 5])]], '한 줄에 1~4개'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['maxLength' => 501])]], '최대 글자 수는 1~500'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['type' => 'number', 'digits' => ['min' => 8, 'max' => 6]])]], '자릿수는'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['type' => 'radio', 'choices' => [['value' => 'a', 'label' => '가'], ['value' => 'a', 'label' => '나']]])]], '보기 「a」가 겹칩니다'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['type' => 'date', 'range' => 'past'])]], '날짜 범위는'));
+        $this->assertTrue($this->has(['fields' => [$this->field(['key' => 'a', 'type' => 'address']), $this->field(['key' => 'a_zip', 'label' => '우편'])]], '「a_zip」가 겹칩니다'));
+        $this->assertSame([], FormRules::errors(['fields' => [$this->field(['key' => 'cat', 'type' => 'radio', 'choices' => $cats]), $this->field(['key' => 'sub', 'label' => '세부', 'type' => 'select', 'parent' => 'cat', 'choices' => $subs, 'columns' => 2]), $this->field(['key' => 'nm', 'mask' => 'name', 'keepRaw' => true, 'maxLength' => 20]), $this->field(['key' => 'ok', 'type' => 'consent']), $this->field(['key' => 'p', 'type' => 'phone_verify', 'verify' => ['tries' => 5, 'ttlMin' => 2, 'resendSec' => 30]])]], self::T));
+    }
+
     public function test_publish_rules(): void
     {
         $this->assertSame([self::T.'에 입력 항목이 없습니다'], FormRules::publishErrors(['fields' => []], self::T));
