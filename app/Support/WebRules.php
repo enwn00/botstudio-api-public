@@ -8,7 +8,7 @@ namespace App\Support;
  */
 class WebRules
 {
-    public const LIMITS = ['url' => 1000, 'html' => 20000, 'selector' => 200, 'title' => 100, 'desc' => 200, 'failText' => 200, 'cfgBytes' => 60 * 1024];
+    public const LIMITS = ['url' => 1000, 'html' => 20000, 'selector' => 200, 'title' => 100, 'desc' => 200, 'failText' => 200, 'css' => 8000, 'cfgBytes' => 60 * 1024];
 
     /** 지원하는 선택자 — 태그 · #id · .class · [속성] · [속성="값"] 을 붙여 쓴 덩어리를 공백(자손) · > (자식)으로 잇고, 쉼표로 여럿 */
     private const SELECTOR = '/^\s*[A-Za-z0-9_#.\-\[\]="\' >,]+\s*$/';
@@ -100,6 +100,10 @@ class WebRules
         }
         if (array_key_exists('open', $c) && $c['open'] !== 'button' && $c['open'] !== 'auto') {
             $out[] = "{$T}: 열리는 방식은 「버튼을 눌러서」 · 「도착하면 자동으로」 중 하나여야 합니다";
+        }
+        // 노드 CSS — 목록 CSS 와 같은 검사(상한 8,000자 포함), 상자는 .web
+        foreach (ListRules::cssErrors(self::str($c['css'] ?? ''), 'web') as $error) {
+            $out[] = "{$T}: {$error}";
         }
         if (strlen((string) json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) > $L['cfgBytes']) {
             $out[] = "{$T}: 웹 콘텐츠 설정이 ".($L['cfgBytes'] / 1024).'KB 를 넘습니다';

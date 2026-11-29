@@ -71,4 +71,19 @@ class WebRulesTest extends TestCase
         $this->assertTrue($has(['failText' => str_repeat('가', 201)], '불러오지 못했을 때'));
         $this->assertTrue($has(['from' => 'html', 'html' => str_repeat('<p>가</p>', 2000), 'desc' => str_repeat('나', 200), 'extra' => str_repeat('다', 20000)], '60KB'));
     }
+
+    /** 노드 CSS — 목록 CSS 와 같은 검사, 상자는 .web(상자 밖 이웃을 가리키면 거절) */
+    public function test_node_css_uses_the_list_css_rules_with_the_web_box(): void
+    {
+        $T = '「웹」';
+        $css = ".web { font-family: Futura, sans-serif; }\n.pd-h { font-size: 14px; }\n.web-btn.pri { background: #000; }\n.pd-photo { background: url(https://example.test/bg.png); }\n.a + .b { color: red; }";
+        $this->assertSame([], WebRules::errors($this->cfg(['css' => $css]), $T));
+        $has = fn (array $patch, string $part): bool => count(array_filter(WebRules::errors($this->cfg($patch), $T), fn (string $e): bool => str_contains($e, $part))) > 0;
+        $this->assertTrue($has(['css' => '@import url(https://x.test/a.css);'], '@규칙'));
+        $this->assertTrue($has(['css' => 'p { background: url(http://x.test/a.png) }'], 'https://'));
+        $this->assertTrue($has(['css' => 'p { color: red } </style>'], '역슬래시'));
+        $this->assertTrue($has(['css' => '.web + p { color: red }'], '웹 콘텐츠 상자 밖'));
+        $this->assertTrue($has(['css' => '.web ~ div { color: red }'], '웹 콘텐츠 상자 밖'));
+        $this->assertTrue($has(['css' => str_repeat('x', 8001)], '8,000자'));
+    }
 }
