@@ -43,7 +43,7 @@ class FlowApiTest extends TestCase
         $this->assertCount(16, $change['graph']['nodes']);
         $this->assertSame(3, $change['live']['ver']);
         $this->assertSame('11/28 14:00', $change['live']['at']);
-        $this->assertSame('입주 상담 신청', $response->json('data.0.history.0.flow'));
+        $this->assertSame('쿠폰 등록', $response->json('data.0.history.0.flow'));
     }
 
     public function test_seeded_branch_tour_uses_the_list_and_web_nodes_and_can_be_published_again(): void
