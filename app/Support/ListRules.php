@@ -270,7 +270,7 @@ class ListRules
      *
      * @return list<string>
      */
-    public static function cssErrors(string $css): array
+    public static function cssErrors(string $css, string $box = 'lst'): array
     {
         $out = [];
         if (mb_strlen($css) > self::LIMITS['css']) {
@@ -311,7 +311,7 @@ class ListRules
             return [$blocks];
         }
         foreach (self::selectors($blocks) as $selector) {
-            $error = self::selectorError($selector);
+            $error = self::selectorError($selector, $box);
             if ($error !== null) {
                 $out[] = $error;
             }
@@ -426,8 +426,8 @@ class ListRules
         return $out;
     }
 
-    /** 상자 밖을 가리키는 선택자(+ · ~ 로 상자의 이웃, 앞에 붙은 결합자)는 받지 않는다 */
-    private static function selectorError(string $selector): ?string
+    /** 상자 밖을 가리키는 선택자(+ · ~ 로 상자의 이웃, 앞에 붙은 결합자)는 받지 않는다. $box 는 'lst'(목록) · 'web'(웹 콘텐츠) */
+    private static function selectorError(string $selector, string $box = 'lst'): ?string
     {
         if ($selector === '') {
             return '빈 선택자가 있습니다';
@@ -435,25 +435,25 @@ class ListRules
         if (preg_match('/^[>+~]/', $selector) === 1) {
             return "선택자 「{$selector}」 앞에 결합자(> + ~)를 쓸 수 없습니다";
         }
-        if (in_array(self::boxCombinator($selector), ['+', '~'], true)) {
-            return "선택자 「{$selector}」는 목록 상자 밖(이웃)을 가리킵니다";
+        if (in_array(self::boxCombinator($selector, $box), ['+', '~'], true)) {
+            return "선택자 「{$selector}」는 ".($box === 'lst' ? '목록' : '웹 콘텐츠').' 상자 밖(이웃)을 가리킵니다';
         }
 
         return null;
     }
 
     /**
-     * 상자 선택자(.lst 로 시작)에서 상자 자신을 가리키는 첫 덩어리가 끝난 뒤의 결합자. 괄호 · 대괄호의 깊이를 세어
+     * 상자 선택자(.lst · .web 로 시작)에서 상자 자신을 가리키는 첫 덩어리가 끝난 뒤의 결합자. 괄호 · 대괄호의 깊이를 세어
      * :not(.a .b) · :is(.x, .y) 처럼 가짜 클래스 인자 안의 공백 · 결합자를 덩어리의 끝으로 보지 않는다(list.ts 의 boxCombinator 와 같다).
      */
-    public static function boxCombinator(string $selector): ?string
+    public static function boxCombinator(string $selector, string $box = 'lst'): ?string
     {
-        if (preg_match('/^\.lst(?![A-Za-z0-9_-])/', $selector) !== 1) {
+        if (preg_match('/^\.'.preg_quote($box, '/').'(?![A-Za-z0-9_-])/', $selector) !== 1) {
             return null;
         }
         $depth = 0;
         $length = strlen($selector);
-        $i = 4;
+        $i = strlen($box) + 1;
         for (; $i < $length; $i++) {
             $ch = $selector[$i];
             if ($ch === '(' || $ch === '[') {
