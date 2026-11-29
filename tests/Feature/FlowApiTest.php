@@ -43,7 +43,7 @@ class FlowApiTest extends TestCase
         $this->assertCount(16, $change['graph']['nodes']);
         $this->assertSame(3, $change['live']['ver']);
         $this->assertSame('11/28 14:00', $change['live']['at']);
-        $this->assertSame('지점 둘러보기', $response->json('data.0.history.0.flow'));
+        $this->assertSame('입주 상담 신청', $response->json('data.0.history.0.flow'));
     }
 
     public function test_seeded_branch_tour_uses_the_list_and_web_nodes_and_can_be_published_again(): void
@@ -135,6 +135,20 @@ class FlowApiTest extends TestCase
             ->assertUnprocessable()->assertJsonFragment(['「지점 상세」: {변수}는 주소의 경로 · 질의에만 넣을 수 있습니다(호스트에는 못 넣음)']);
         $this->putJson($url, ['graph' => ['nodes' => [$start, $web(['from' => 'html', 'html' => '<p>안내</p>', 'selector' => 'a:hover'])], 'edges' => []]])
             ->assertUnprocessable();
+    }
+
+    public function test_seeded_move_in_form_uses_the_new_form_fields_and_can_be_published_again(): void
+    {
+        $this->seed(PrototypeSeeder::class);
+
+        $flow = collect($this->getJson('/api/v1/bots')->json('data.0.flows'))->firstWhere('id', 'f_move_in');
+        $types = array_column($flow['live']['graph']['nodes'][1]['cfg']['fields'], 'type');
+        foreach (['radio', 'select', 'consent', 'address', 'date'] as $type) {
+            $this->assertContains($type, $types);
+        }
+        // 처음 데이터의 입력 폼 설정이 저장 · 공개 규칙(FormRules)을 통과한다
+        $this->postJson('/api/v1/bots/b1/flows/f_move_in/publish', ['memo' => '다시 공개'])
+            ->assertOk()->assertJsonPath('data.flow.live.ver', 2);
     }
 
     public function test_publish_adds_version_and_history_without_touching_previous_draft(): void
