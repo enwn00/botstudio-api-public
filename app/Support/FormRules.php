@@ -11,7 +11,7 @@ class FormRules
     public const LIMITS = [
         'fields' => 30, 'title' => 100, 'desc' => 500, 'label' => 40, 'hint' => 60, 'submitLabel' => 20, 'options' => 100, 'option' => 100, 'cfgBytes' => 60 * 1024,
         'value' => 500, 'values' => 50, 'valueBytes' => 16 * 1024, 'digits' => 30, 'address' => 200, 'tries' => 10, 'ttlMin' => 10, 'resendSec' => 300,
-        'checkInputs' => 20, 'checkMap' => 10, 'checkPath' => 100, 'checkText' => 200, 'checkTries' => 10, 'checkCalls' => 20,
+        'checkInputs' => 20, 'checkMap' => 10, 'checkPath' => 100, 'checkText' => 200, 'checkTries' => 10, 'checkCalls' => 15,
     ];
 
     public const TYPES = ['radio', 'select', 'text', 'number', 'date', 'time', 'phone_verify', 'bizno', 'consent', 'address'];
