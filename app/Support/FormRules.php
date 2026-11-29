@@ -11,6 +11,7 @@ class FormRules
     public const LIMITS = [
         'fields' => 30, 'title' => 100, 'desc' => 500, 'label' => 40, 'hint' => 60, 'submitLabel' => 20, 'options' => 100, 'option' => 100, 'cfgBytes' => 60 * 1024,
         'value' => 500, 'values' => 50, 'valueBytes' => 16 * 1024, 'digits' => 30, 'address' => 200, 'tries' => 10, 'ttlMin' => 10, 'resendSec' => 300,
+        'checkInputs' => 20, 'checkMap' => 10, 'checkPath' => 100, 'checkText' => 200, 'checkTries' => 10, 'checkCalls' => 20,
     ];
 
     public const TYPES = ['radio', 'select', 'text', 'number', 'date', 'time', 'phone_verify', 'bizno', 'consent', 'address'];
@@ -25,6 +26,12 @@ class FormRules
     private const MASKS_BY_TYPE = ['text' => self::MASK_TYPES, 'number' => ['phone', 'birth', 'card', 'account', 'bizno'], 'date' => ['birth'], 'address' => ['address']];
 
     private const VERIFY_DEFAULTS = ['tries' => 3, 'ttlMin' => 3, 'resendSec' => 0];
+
+    /** 제출 시 검증의 기본값 — form.ts CHECK_DEFAULTS 와 같다 */
+    private const CHECK_DEFAULTS = ['maxTries' => 5, 'failText' => '입력한 내용을 확인하지 못했어요. 다시 확인해 주세요.'];
+
+    /** 응답 경로 — 점으로 이은 영문 · 숫자 · 밑줄 · 하이픈(form.ts CHECK_PATH_RE) */
+    private const CHECK_PATH = '/^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$/';
 
     /** 정수 하나를 범위 안에서 읽는다(아니면 기본값) — form.ts 의 int 와 같다 */
     private static function int(mixed $v, int $min, int $max, int $fallback): int
@@ -244,8 +251,84 @@ class FormRules
         if (count(array_filter($fields, fn (array $f): bool => $f['type'] === 'phone_verify')) > 1) {
             $out[] = "{$T}: 휴대폰 인증 항목은 하나만 둘 수 있습니다";
         }
+        array_push($out, ...self::checkErrors($c, $keys, $made, $T));
         if (strlen((string) json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) > $L['cfgBytes']) {
             $out[] = "{$T}: 입력 폼 설정이 ".($L['cfgBytes'] / 1024).'KB 를 넘습니다';
+        }
+
+        return $out;
+    }
+
+    /**
+     * 제출 시 검증의 저장 규칙 — form.ts checkErrors 와 같은 차례 · 문장. 도구가 있는지 · 필수 입력은 문제 탭(rules.ts)이 본다
+     *
+     * @param  list<string>  $keys  항목 저장 이름
+     * @param  list<string>  $made  항목이 만드는 이름 전부(파생 이름 포함)
+     * @return list<string>
+     */
+    private static function checkErrors(array $c, array $keys, array $made, string $T): array
+    {
+        $L = self::LIMITS;
+        if (! array_key_exists('check', $c) || $c['check'] === null) {
+            return [];
+        }
+        $r = $c['check'];
+        if (! is_array($r) || ($r !== [] && array_is_list($r))) {
+            return ["{$T}: 제출 시 검증 설정의 모양이 맞지 않습니다"];
+        }
+        if (self::str($r['tool'] ?? '') === '') {
+            return [];
+        }
+        $obj = fn (mixed $x): array => is_array($x) && ($x === [] || ! array_is_list($x)) ? $x : [];
+        $out = [];
+        $inputs = array_filter(array_map(fn (mixed $x): string => self::str($x), $obj($r['inputs'] ?? null)), fn (string $x): bool => $x !== '');
+        $pass = $obj($r['pass'] ?? null);
+        $passPath = self::str($pass['path'] ?? '');
+        $passValue = self::str($pass['value'] ?? '');
+        $messagePath = self::str($r['messagePath'] ?? '');
+        $failText = self::str($r['failText'] ?? '') ?: self::CHECK_DEFAULTS['failText'];
+        $map = array_map(fn (mixed $m): array => ['path' => self::str($obj($m)['path'] ?? ''), 'key' => self::str($obj($m)['key'] ?? '')], is_array($r['map'] ?? null) ? array_values($r['map']) : []);
+        $maxTries = self::int($r['maxTries'] ?? null, 1, $L['checkTries'], self::CHECK_DEFAULTS['maxTries']);
+        $field = self::str($r['field'] ?? '');
+
+        if (count($inputs) > $L['checkInputs']) {
+            $out[] = "{$T}: 제출 시 검증의 입력은 {$L['checkInputs']}개까지입니다";
+        }
+        if (array_filter($inputs, fn (string $v): bool => preg_match(self::KEY, $v) !== 1) !== []) {
+            $out[] = "{$T}: 제출 시 검증의 입력에는 항목 · 변수 이름만 넣을 수 있습니다";
+        }
+        $paths = array_filter([$passPath, $messagePath, ...array_column($map, 'path')], fn (string $p): bool => $p !== '');
+        if (array_filter($paths, fn (string $p): bool => mb_strlen($p) > $L['checkPath'] || preg_match(self::CHECK_PATH, $p) !== 1) !== []) {
+            $out[] = "{$T}: 제출 시 검증의 응답 경로는 점으로 이은 영문 · 숫자 · 밑줄 {$L['checkPath']}자까지입니다(예: result.code)";
+        }
+        if ($passPath !== '' && $passValue === '') {
+            $out[] = "{$T}: 제출 시 검증의 통과 값을 적어 주세요(경로를 비우면 2xx 응답이면 통과)";
+        }
+        if (mb_strlen($passValue) > $L['checkPath']) {
+            $out[] = "{$T}: 제출 시 검증의 통과 값은 {$L['checkPath']}자까지입니다";
+        }
+        if (mb_strlen($failText) > $L['checkText']) {
+            $out[] = "{$T}: 제출 시 검증의 실패 문구는 {$L['checkText']}자까지입니다";
+        }
+        if (count($map) > $L['checkMap']) {
+            $out[] = "{$T}: 제출 시 검증에서 받을 변수는 {$L['checkMap']}개까지입니다";
+        }
+        foreach ($map as $m) {
+            if ($m['path'] === '') {
+                $out[] = "{$T}: 제출 시 검증에서 받을 변수 「{$m['key']}」의 응답 경로가 비어 있습니다";
+            }
+            if (preg_match(self::KEY, $m['key']) !== 1 || str_starts_with($m['key'], 'sys_')) {
+                $out[] = "{$T}: 제출 시 검증에서 받을 변수 이름 「{$m['key']}」은 영문 소문자로 시작하는 영문 소문자 · 숫자 · 밑줄이어야 합니다(sys_ 제외)";
+            } elseif (in_array($m['key'], $made, true)) {
+                $out[] = "{$T}의 저장 이름 「{$m['key']}」가 겹칩니다";
+            }
+            $made[] = $m['key'];
+        }
+        if (array_key_exists('maxTries', $r) && $r['maxTries'] !== $maxTries) {
+            $out[] = "{$T}: 제출 시 검증의 실패 횟수는 1~{$L['checkTries']}번입니다";
+        }
+        if ($field !== '' && ! in_array($field, $keys, true)) {
+            $out[] = "{$T}: 제출 시 검증의 실패 문구를 보일 항목 「{$field}」이 이 폼에 없습니다";
         }
 
         return $out;

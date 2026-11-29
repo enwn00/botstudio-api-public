@@ -28,6 +28,9 @@ class BotToolsTest extends TestCase
         $tool = BotSettings::normalizeTools([$this->tool()])[0];
         $this->assertSame('GET', $tool['method']);
         $this->assertSame('no', $tool['outputs'][0]['idPath']);
+        $this->assertArrayNotHasKey('raw', $tool, '원본 보내기는 켠 도구에만 둔다');
+        $this->assertTrue(BotSettings::normalizeTools([$this->tool(['raw' => true])])[0]['raw']);
+        $this->assertArrayNotHasKey('raw', BotSettings::normalizeTools([$this->tool(['raw' => 'yes'])])[0], '참 · 거짓만 받는다');
     }
 
     public function test_url_must_be_http_and_slots_must_match_inputs(): void

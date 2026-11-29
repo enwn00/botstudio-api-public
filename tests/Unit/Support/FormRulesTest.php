@@ -60,6 +60,25 @@ class FormRulesTest extends TestCase
         $this->assertSame([], FormRules::errors(['fields' => [$this->field(['key' => 'cat', 'type' => 'radio', 'choices' => $cats]), $this->field(['key' => 'sub', 'label' => '세부', 'type' => 'select', 'parent' => 'cat', 'choices' => $subs, 'columns' => 2]), $this->field(['key' => 'nm', 'mask' => 'name', 'keepRaw' => true, 'maxLength' => 20]), $this->field(['key' => 'ok', 'type' => 'consent']), $this->field(['key' => 'p', 'type' => 'phone_verify', 'verify' => ['tries' => 5, 'ttlMin' => 2, 'resendSec' => 30]])]], self::T));
     }
 
+    public function test_check_rules_match_the_runtime_sentences(): void
+    {
+        $check = [
+            'tool' => 'coupon_check', 'inputs' => ['쿠폰 번호' => 'name'], 'pass' => ['path' => 'result', 'value' => 'OK'], 'messagePath' => 'message',
+            'map' => [['path' => 'coupon.name', 'key' => 'coupon_name']],
+        ];
+        $form = fn (array $patch): array => ['fields' => [$this->field()], 'check' => [...$check, ...$patch]];
+        $this->assertSame([], FormRules::errors($form([]), self::T));
+        $this->assertTrue($this->has($form(['pass' => ['path' => 'result[0]', 'value' => 'OK']]), '응답 경로는 점으로 이은'));
+        $this->assertTrue($this->has($form(['pass' => ['path' => 'result', 'value' => '']]), '통과 값을 적어 주세요'));
+        $this->assertTrue($this->has($form(['map' => [['path' => 'x', 'key' => 'name']]]), '「name」가 겹칩니다'), '항목 이름과 겹치면 안 된다');
+        $this->assertTrue($this->has($form(['map' => [['path' => 'x', 'key' => 'sys_x']]]), 'sys_ 제외'));
+        $this->assertTrue($this->has($form(['maxTries' => 11]), '실패 횟수는 1~10번'));
+        $this->assertTrue($this->has($form(['field' => 'nope']), '「nope」이 이 폼에 없습니다'));
+        $this->assertTrue($this->has($form(['inputs' => ['쿠폰 번호' => '{name}']]), '항목 · 변수 이름만'));
+        $this->assertSame([self::T.': 제출 시 검증 설정의 모양이 맞지 않습니다'], FormRules::errors(['fields' => [], 'check' => 'x'], self::T));
+        $this->assertSame([], FormRules::errors(['fields' => [$this->field()], 'check' => ['tool' => '']], self::T), '도구를 고르지 않았으면 검증하지 않는다');
+    }
+
     public function test_publish_rules(): void
     {
         $this->assertSame([self::T.'에 입력 항목이 없습니다'], FormRules::publishErrors(['fields' => []], self::T));
