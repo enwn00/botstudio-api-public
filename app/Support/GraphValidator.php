@@ -95,7 +95,7 @@ final class GraphValidator
     }
 
     /**
-     * 저장을 막는 오류 — 구조 오류에 노드 설정의 저장 규칙(목록 노드의 상한 · 틀 · CSS 는 ListRules, 웹 콘텐츠의 주소 · 선택자 · 상한은 WebRules)을 더한다.
+     * 저장을 막는 오류 — 구조 오류에 노드 설정의 저장 규칙(목록 노드의 상한 · 틀 · CSS 는 ListRules, 웹 콘텐츠의 주소 · 선택자 · 상한은 WebRules, 입력 폼의 이름 · 겹침 · 상한은 FormRules)을 더한다.
      * 테스트 탭(미리보기)은 구조만 본다(만드는 중인 설정도 돌려 볼 수 있게 — 대화 실행 서비스가 그릴 때 다시 거른다).
      *
      * @return list<string>
@@ -113,6 +113,9 @@ final class GraphValidator
             }
             if (($node->type ?? '') === 'web') {
                 $errors = [...$errors, ...WebRules::errors($node->cfg ?? null, $name)];
+            }
+            if (($node->type ?? '') === 'form') {
+                $errors = [...$errors, ...FormRules::errors($node->cfg ?? null, $name)];
             }
         }
 
@@ -202,6 +205,9 @@ final class GraphValidator
                 } elseif (($byKey[$selfKey]['active'] ?? true) && ($other = self::liveScenarioStartingWith($intent, $selfKey, $flows)) !== null) {
                     $errors[] = "{$title}: 「{$intent}」 인텐트로 시작하는 시나리오가 이미 공개되어 있습니다(「{$other}」). 한 인텐트에는 시나리오 하나만 공개할 수 있습니다";
                 }
+            }
+            if ($node->type === 'form') {
+                $errors = [...$errors, ...FormRules::publishErrors($node->cfg ?? null, $title)];
             }
             if ($node->type === 'tool') {
                 $required = $toolInputs[(string) ($cfg->part ?? '')] ?? self::PARTS[(string) ($cfg->part ?? '')] ?? null;
