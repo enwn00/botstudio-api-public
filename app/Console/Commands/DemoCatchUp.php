@@ -11,7 +11,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 #[Signature('demo:catch-up')]
-#[Description('이미 있는 예시 봇에 처음 데이터의 새 시나리오 · 인텐트만 더하고 새 릴리스를 보낸다 — 다른 봇과 있는 시나리오는 건드리지 않는다(로컬 전용)')]
+#[Description('이미 있는 예시 봇에 처음 데이터의 새 시나리오 · 인텐트를 더하고 고친 노드(옛 모양 그대로인 것만)를 바꾼 뒤 새 릴리스를 보낸다 — 다른 봇은 건드리지 않는다(로컬 전용)')]
 class DemoCatchUp extends Command
 {
     public function handle(ReleasePublisher $releases): int
@@ -28,7 +28,7 @@ class DemoCatchUp extends Command
             return self::SUCCESS;
         }
         foreach ($added as $botId => $what) {
-            $this->info("{$botId}: 인텐트 ".(implode(', ', $what['intents']) ?: '없음').' · 시나리오 '.(implode(', ', $what['flows']) ?: '없음').' 더함');
+            $this->info("{$botId}: 인텐트 ".(implode(', ', $what['intents']) ?: '없음').' · 시나리오 '.(implode(', ', $what['flows']) ?: '없음').' 더함 · 노드 '.(implode(', ', $what['nodes']) ?: '없음').' 바꿈');
             $release = $releases->sync(Bot::findOrFail($botId), 'demo_catch_up');
             $this->line($release ? "  릴리스 {$release->number} 를 만들어 보냄" : '  바뀐 내용이 없어 릴리스를 만들지 않음');
         }

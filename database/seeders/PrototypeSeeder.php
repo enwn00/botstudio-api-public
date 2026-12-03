@@ -19,6 +19,22 @@ class PrototypeSeeder extends Seeder
     /** 봇 → [문서 키 → 문서 제목]. 본문은 data/knowledge/{문서 키}.md */
     private const KNOWLEDGE = ['b1' => ['refund_policy' => '환불 규정', 'usage_guide' => '이용 안내', 'price_table' => '요금표']];
 
+    /** 처음에 끝 노드에 두었던 맺음말 — 대화가 끝나면 챗봇 화면이 같은 말을 붙이므로 처음 데이터에서 비웠다(2026-12-03) */
+    private const OLD_END_TEXT = '더 궁금한 점이 있으면 편하게 물어보세요.';
+
+    /**
+     * 처음 데이터에서 고친 노드 — demo:catch-up 이 이미 있는 예시 봇에도 그 노드의 설정을 처음 데이터 것으로 바꾼다.
+     * 관리자가 고친 노드를 덮어쓰지 않도록, 고치기 전의 처음 데이터 모양일 때만 바꾼다(old 가 그 판정).
+     * 봇 → 시나리오 → 노드 → 판정('end_text': 맺음말이 옛 문구 · 'no_field:{key}': 그 항목이 아직 없는 폼)
+     */
+    private const NODE_UPDATES = [
+        'b1' => [
+            'f_coupon' => ['nc2' => 'no_field:coupon_region', 'nc4' => 'end_text'],
+            'f_branches' => ['nb6' => 'end_text'],
+            'f_move_in' => ['nm4' => 'end_text'],
+        ],
+    ];
+
     public function run(): void
     {
         if (Bot::query()->exists()) {
@@ -117,7 +133,9 @@ class PrototypeSeeder extends Seeder
      * 예시 봇에 고친 것을 남긴 채 처음 데이터에 새로 생긴 것만 따라잡을 때 쓴다.
      * 있는 시나리오(같은 flow_key) · 인텐트(같은 이름)는 고치지 않고, DB 에 없는 예시 봇은 만들지 않는다.
      *
-     * @return array<string, array{intents: list<string>, flows: list<string>}> 봇마다 더한 것
+     * 있는 시나리오의 노드는 NODE_UPDATES 에 적은 것만, 처음 데이터의 옛 모양 그대로일 때 바꾼다(초안 · 운영 버전 둘 다).
+     *
+     * @return array<string, array{intents: list<string>, flows: list<string>, nodes: list<string>}> 봇마다 더하거나 바꾼 것
      */
     public function addMissing(): array
     {
@@ -156,12 +174,72 @@ class PrototypeSeeder extends Seeder
                     ]);
                 }
             }
-            if ($newIntents !== [] || $newFlows !== []) {
-                $added[$bot->id] = ['intents' => array_column($newIntents, 'name'), 'flows' => $newFlows];
+            $changedNodes = $this->updateNodes($bot, $data, $newFlows);
+            if ($newIntents !== [] || $newFlows !== [] || $changedNodes !== []) {
+                $added[$bot->id] = ['intents' => array_column($newIntents, 'name'), 'flows' => $newFlows, 'nodes' => $changedNodes];
             }
         }
 
         return $added;
+    }
+
+    /**
+     * 있는 시나리오의 고친 노드(NODE_UPDATES)를 처음 데이터 것으로 바꾼다 — 노드가 처음 데이터의 옛 모양일 때만. 방금 더한 시나리오는 이미 새 것이라 건너뛴다.
+     *
+     * @param  list<string>  $newFlows  방금 더한 시나리오 이름
+     * @return list<string> 바꾼 노드(「시나리오 › 노드」)
+     */
+    private function updateNodes(Bot $bot, object $data, array $newFlows): array
+    {
+        $changed = [];
+        foreach (self::NODE_UPDATES[$bot->id] ?? [] as $flowKey => $nodes) {
+            $seed = collect($data->flows)->firstWhere('id', $flowKey);
+            $flow = Flow::where('bot_id', $bot->id)->where('flow_key', $flowKey)->first();
+            if (! $seed || ! $flow || in_array($flow->name, $newFlows, true)) {
+                continue;
+            }
+            $touched = false;
+            foreach (['graph' => $seed->graph, 'live_graph' => $seed->live->graph ?? null] as $column => $seedGraph) {
+                $graph = $flow->{$column};
+                if (! is_object($graph) || ! is_object($seedGraph)) {
+                    continue;
+                }
+                foreach ($nodes as $nodeId => $old) {
+                    $node = collect($graph->nodes ?? [])->firstWhere('id', $nodeId);
+                    $fresh = collect($seedGraph->nodes)->firstWhere('id', $nodeId);
+                    if (! $node || ! $fresh || ! $this->isOld($node->cfg ?? null, $old)) {
+                        continue;
+                    }
+                    $node->cfg = $fresh->cfg;
+                    $changed[] = "{$flow->name} › ".($node->title ?? $nodeId);
+                    $touched = true;
+                }
+                $flow->{$column} = $graph;
+            }
+            if ($touched) {
+                $flow->save();
+            }
+        }
+
+        return array_values(array_unique($changed));
+    }
+
+    /** 노드 설정이 고치기 전의 처음 데이터 모양인가 */
+    private function isOld(mixed $cfg, string $old): bool
+    {
+        if (! is_object($cfg)) {
+            return false;
+        }
+        if ($old === 'end_text') {
+            return ($cfg->text ?? null) === self::OLD_END_TEXT;
+        }
+        if (str_starts_with($old, 'no_field:')) {
+            $key = substr($old, strlen('no_field:'));
+
+            return is_array($cfg->fields ?? null) && ! collect($cfg->fields)->contains(fn (mixed $f): bool => is_object($f) && ($f->key ?? null) === $key);
+        }
+
+        return false;
     }
 
     /** 시안의 '11/10 18:20' 은 2026년으로 읽고, '방금' 같은 말은 지금으로 둔다. */

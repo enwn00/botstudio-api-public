@@ -44,6 +44,44 @@ class DemoCatchUpTest extends TestCase
         $this->assertSame(1, Flow::where('bot_id', 'b1')->where('flow_key', 'f_branches')->count());
     }
 
+    public function test_it_updates_changed_seed_nodes_only_while_they_are_still_the_old_seed(): void
+    {
+        $this->app['env'] = 'local';
+        $this->seed(PrototypeSeeder::class);
+        // 처음 데이터가 쿠폰 폼에 지역 · 지점(API) 항목을 갖고 끝 노드 맺음말을 비우기 전의 DB 를 흉내 낸다 — 「입주 상담 신청」 끝 노드는 관리자가 고친 것
+        $old = function (Flow $flow, string $nodeId, callable $change): void {
+            foreach (['graph', 'live_graph'] as $column) {
+                $graph = $flow->{$column};
+                foreach ($graph->nodes as $node) {
+                    if ($node->id === $nodeId) {
+                        $change($node->cfg);
+                    }
+                }
+                $flow->{$column} = $graph;
+            }
+            $flow->save();
+        };
+        $coupon = Flow::where('bot_id', 'b1')->where('flow_key', 'f_coupon')->firstOrFail();
+        $old($coupon, 'nc2', function (object $cfg): void {
+            $cfg->fields = [$cfg->fields[0], (object) ['key' => 'coupon_branch', 'label' => '쓸 지점', 'type' => 'select', 'required' => true, 'choices' => [(object) ['value' => 'GN', 'label' => '강남점']]]];
+        });
+        $old($coupon->refresh(), 'nc4', fn (object $cfg) => $cfg->text = '더 궁금한 점이 있으면 편하게 물어보세요.');
+        $moveIn = Flow::where('bot_id', 'b1')->where('flow_key', 'f_move_in')->firstOrFail();
+        $old($moveIn, 'nm4', fn (object $cfg) => $cfg->text = '관리자가 고친 맺음말');
+
+        $this->artisan('demo:catch-up')->expectsOutputToContain('쿠폰 등록 ›')->assertSuccessful();
+
+        $coupon->refresh();
+        foreach (['graph', 'live_graph'] as $column) {
+            $nodes = collect($coupon->{$column}->nodes)->keyBy('id');
+            $this->assertSame(['coupon_code', 'coupon_region', 'coupon_branch'], array_column($nodes['nc2']->cfg->fields, 'key'), $column);
+            $this->assertSame('sample_branches', $nodes['nc2']->cfg->fields[2]->source->tool, $column);
+            $this->assertSame('', $nodes['nc4']->cfg->text, $column);
+        }
+        $this->assertSame('관리자가 고친 맺음말', collect($moveIn->refresh()->graph->nodes)->firstWhere('id', 'nm4')->cfg->text, '고친 노드는 덮어쓰지 않는다');
+        $this->artisan('demo:catch-up')->expectsOutputToContain('더할 것이 없습니다')->assertSuccessful();
+    }
+
     public function test_it_refuses_outside_local(): void
     {
         $this->app['env'] = 'production';
