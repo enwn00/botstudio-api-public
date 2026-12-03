@@ -36,6 +36,7 @@
 | POST | `/bots/{bot}/preview/sessions` · `/preview/sessions/{id}/input` | 테스트 탭 — 초안 스냅샷을 만들어 대화 실행 서비스의 미리보기로 넘긴다(릴리스와 상관없음). 읽기 전용 데모에서는 「바깥 가져오기 끔」(`fetch: false`)을 붙여 넘긴다 — 저장하지 않은 웹 콘텐츠 주소 · 이미지 주소를 서버가 가져오지 않는다 |
 | POST | `/bots/{bot}/preview/node` | 노드 하나의 미리보기(목록 설정 창) — 저장하기 전의 노드 설정과 시험 값으로 고객에게 보일 메시지. 읽기 전용 데모에서는 403 |
 | POST | `/bots/{bot}/preview/tool` | 등록 도구 시험 호출(목록 설정 창) — 저장된 봇 설정의 도구를 시험 값으로 부른다. 읽기 전용 데모에서는 403 |
+| POST | `/bots/{bot}/preview/options` | API 선택지 시험 호출(입력 폼 설정 창) — 저장하기 전의 항목 설정 `field`(`source` 포함)와 도구 입력마다의 시험 값 `inputs` 로 꺼낸 보기 앞 10개 · 개수 · 상태. 도구는 저장된 봇 설정에서 읽는다. 읽기 전용 데모에서는 「바깥 가져오기 끔」을 붙여 예시 API 도구만 부른다 |
 | POST | `/bots/{bot}/preview/classify` | 문장들을 어디로 보낼지(의도 테스트 · 평가 세트 · 빠른 메뉴 확인) |
 | POST | `/bots/{bot}/preview/knowledge` | 검색 시험 — 초안 지식으로 찾은 조각 · 점수와 만든 답 |
 | POST | `/bots/{bot}/ai/draft` | 말로 만들기 — `prompt` · `tools` 로 Claude 가 그래프를 만들고 공개 검사로 본 뒤 돌려준다(저장하지 않음, 막히면 오류를 넣어 최대 2번 다시). 키(`ANTHROPIC_API_KEY`)가 없으면 503. 실제 키로 부르는 것은 보류(사용자 지시로 비공개 유지) |
