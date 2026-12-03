@@ -79,6 +79,31 @@ class FormRulesTest extends TestCase
         $this->assertSame([], FormRules::errors(['fields' => [$this->field()], 'check' => ['tool' => '']], self::T), '도구를 고르지 않았으면 검증하지 않는다');
     }
 
+    /** 선택지를 API 로 불러오는 항목 — form-options.test.ts 의 저장 규칙과 같은 사례 · 문장 */
+    public function test_choice_source_rules_match_the_runtime_sentences(): void
+    {
+        $region = $this->field(['key' => 'region', 'label' => '지역', 'type' => 'select', 'source' => ['tool' => 'sample_regions', 'inputs' => [], 'list' => 'regions', 'value' => 'code', 'label' => 'name']]);
+        $branch = $this->field(['key' => 'branch', 'label' => '지점', 'type' => 'select', 'parent' => 'region', 'source' => ['tool' => 'sample_branches', 'inputs' => ['지역' => 'region'], 'list' => 'branches', 'value' => 'code', 'label' => 'name', 'emptyText' => '이 지역에는 아직 지점이 없어요.']]);
+        $src = fn (array $f, array $patch): array => [...$f, 'source' => [...$f['source'], ...$patch]];
+        $errors = fn (array $fields): array => FormRules::errors(['fields' => $fields], '「폼」');
+
+        $this->assertSame([], $errors([$region, $branch]));
+        $this->assertSame([], FormRules::publishErrors(['fields' => [$region, $branch]], '「폼」'), '보기가 없어도 API 로 불러오면 공개할 수 있다');
+        $this->assertContains('「폼」 「지역」은 선택 항목만 보기를 API 로 불러올 수 있습니다', $errors([[...$region, 'type' => 'text']]));
+        $this->assertContains('「폼」 「지역」의 API 도구를 골라 주세요', $errors([$src($region, ['tool' => ''])]));
+        $this->assertContains('「폼」 「지역」의 API 입력은 10개까지이고 항목 · 변수 이름만 넣을 수 있습니다', $errors([$src($region, ['inputs' => ['a' => 'Bad Name']])]));
+        $eleven = array_combine(array_map(fn (int $i): string => "i{$i}", range(0, 10)), array_map(fn (int $i): string => "v{$i}", range(0, 10)));
+        $this->assertContains('「폼」 「지역」의 API 입력은 10개까지이고 항목 · 변수 이름만 넣을 수 있습니다', $errors([$src($region, ['inputs' => $eleven])]));
+        $this->assertContains('「폼」 「지역」의 API 입력은 앞에 있는 항목만 쓸 수 있습니다', $errors([$src($region, ['inputs' => ['a' => 'branch']]), [...$src($branch, ['inputs' => []]), 'parent' => '']]));
+        $this->assertContains('「폼」 「지역」의 API 입력에는 가리는 항목을 쓸 수 없습니다', $errors([$this->field(['key' => 'code', 'label' => '쿠폰 번호', 'mask' => 'name']), $src($region, ['inputs' => ['a' => 'code']])]));
+        $this->assertContains('「폼」 「지점」은 상위 항목 「지역」을 API 입력에 넣어야 합니다', $errors([$region, $src($branch, ['inputs' => []])]));
+        $this->assertContains('「폼」 「지역」의 응답 경로는 점으로 이은 영문 · 숫자 · 밑줄 100자까지입니다(예: data.items)', $errors([$src($region, ['value' => ''])]));
+        $this->assertContains('「폼」 「지역」의 응답 경로는 점으로 이은 영문 · 숫자 · 밑줄 100자까지입니다(예: data.items)', $errors([$src($region, ['list' => 'a..b'])]));
+        $this->assertContains('「폼」 「지역」의 0건 문구는 60자까지입니다', $errors([$src($region, ['emptyText' => str_repeat('가', 61)])]));
+        $this->assertSame([], $errors([$region, $this->field(['key' => 'room', 'label' => '방', 'type' => 'radio', 'parent' => 'region', 'choices' => [['value' => 'A', 'label' => 'A', 'parent' => 'SEOUL']]])]), '상위가 API 인 직접 입력 하위는 상위값을 보지 않는다');
+        $this->assertContains('「폼」의 저장 이름 「region_label」가 겹칩니다', $errors([$region, $this->field(['key' => 'region_label'])]), '{key}_label 은 늘 만든다');
+    }
+
     public function test_publish_rules(): void
     {
         $this->assertSame([self::T.'에 입력 항목이 없습니다'], FormRules::publishErrors(['fields' => []], self::T));
