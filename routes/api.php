@@ -55,6 +55,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/bots/{bot}/preview/knowledge', [PreviewController::class, 'knowledge']);
         Route::post('/bots/{bot}/preview/node', [PreviewController::class, 'node']);
         Route::post('/bots/{bot}/preview/tool', [PreviewController::class, 'tool']);
+        Route::post('/bots/{bot}/preview/options', [PreviewController::class, 'options']);
 
         // 대화 기록 — 고객과 실제로 나눈 대화를 대화 실행 서비스에서 읽어 온다(읽기 전용 데모에서는 보여 주지 않는다)
         Route::get('/bots/{bot}/conversations', [ConversationController::class, 'index']);

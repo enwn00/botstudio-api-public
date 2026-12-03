@@ -81,6 +81,11 @@ class ReadOnlyDemoTest extends TestCase
         // 테스트 대화는 되지만, 바깥 가져오기를 끈 채로 넘긴다(웹 콘텐츠를 가져오지 않고 이미지 주소도 서명하지 않는다)
         $this->postJson("{$base}/sessions", ['flows' => []])->assertCreated();
         Http::assertSent(fn ($request): bool => $request->url() === 'http://runtime.test/internal/preview/sessions' && $request['fetch'] === false);
+
+        // API 선택지 시험 호출도 되지만 바깥 가져오기를 끈 채로 넘긴다(예시 API 도구의 흉내 응답만)
+        $field = ['key' => 'region', 'type' => 'select', 'source' => ['tool' => 'sample_regions', 'list' => 'regions', 'value' => 'code']];
+        $this->assertNotSame(403, $this->postJson("{$base}/options", ['field' => $field])->status());
+        Http::assertSent(fn ($request): bool => $request->url() === 'http://runtime.test/internal/preview/options' && $request['fetch'] === false);
     }
 
     public function test_read_only_demo_limits_requests_per_visitor(): void
