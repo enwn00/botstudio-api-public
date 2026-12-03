@@ -12,6 +12,7 @@ class FormRules
         'fields' => 30, 'title' => 100, 'desc' => 500, 'label' => 40, 'hint' => 60, 'submitLabel' => 20, 'options' => 100, 'option' => 100, 'cfgBytes' => 60 * 1024,
         'value' => 500, 'values' => 50, 'valueBytes' => 16 * 1024, 'digits' => 30, 'address' => 200, 'tries' => 10, 'ttlMin' => 10, 'resendSec' => 300,
         'checkInputs' => 20, 'checkMap' => 10, 'checkPath' => 100, 'checkText' => 200, 'checkTries' => 10, 'checkCalls' => 15,
+        'sourceInputs' => 10, 'sourcePath' => 100, 'remoteCalls' => 30, 'remoteRows' => 100, 'remoteText' => 100, 'remoteTtlMs' => 600_000, 'emptyText' => 60,
     ];
 
     public const TYPES = ['radio', 'select', 'text', 'number', 'date', 'time', 'phone_verify', 'bizno', 'consent', 'address'];
@@ -50,9 +51,12 @@ class FormRules
     {
         $L = self::LIMITS;
         $v = is_array($f['visible'] ?? null) ? $f['visible'] : null;
-        $labeled = is_array($f['choices'] ?? null);
+        $source = self::source($f['source'] ?? null);
+        $labeled = $source !== null || is_array($f['choices'] ?? null);
         $choices = [];
-        if ($labeled) {
+        if ($source !== null) {
+            // 보기를 API 로 불러오는 항목 — 직접 적은 보기는 읽지 않는다
+        } elseif (is_array($f['choices'] ?? null)) {
             foreach ($f['choices'] as $c) {
                 if (! is_array($c)) {
                     continue;
@@ -82,7 +86,81 @@ class FormRules
                 'ttlMin' => self::int($vf['ttlMin'] ?? null, 1, $L['ttlMin'], self::VERIFY_DEFAULTS['ttlMin']),
                 'resendSec' => self::int($vf['resendSec'] ?? null, 0, $L['resendSec'], self::VERIFY_DEFAULTS['resendSec']),
             ],
+            'source' => $source,
         ];
+    }
+
+    /**
+     * 선택지를 API 로 불러오는 설정을 form.ts readSource 와 같은 모양으로 — 객체가 아니면 없음(도구를 비워도 있음)
+     *
+     * @return array{tool: string, inputs: array<string, string>, list: string, value: string, label: string, emptyText: string}|null
+     */
+    private static function source(mixed $v): ?array
+    {
+        if (! is_array($v) || ($v !== [] && array_is_list($v))) {
+            return null;
+        }
+        $inputs = is_array($v['inputs'] ?? null) && ($v['inputs'] === [] || ! array_is_list($v['inputs'])) ? $v['inputs'] : [];
+
+        return [
+            'tool' => self::str($v['tool'] ?? ''),
+            'inputs' => array_filter(array_map(fn (mixed $x): string => self::str($x), $inputs), fn (string $x): bool => $x !== ''),
+            'list' => self::str($v['list'] ?? ''), 'value' => self::str($v['value'] ?? ''), 'label' => self::str($v['label'] ?? ''), 'emptyText' => self::str($v['emptyText'] ?? ''),
+        ];
+    }
+
+    /**
+     * 선택지 API 의 저장 규칙 — form.ts sourceErrors 와 같은 차례 · 문장. 도구가 봇에 있는지 · 필수 입력은 문제 탭(rules.ts)이 본다
+     *
+     * @param  list<array<string, mixed>>  $fields
+     * @return list<string>
+     */
+    private static function sourceErrors(array $f, int $i, array $fields, string $T): array
+    {
+        $L = self::LIMITS;
+        $k = $f['source'];
+        $label = $f['label'];
+        $out = [];
+        $keys = array_column($fields, 'key');
+        $at = fn (string $v): int|false => array_search($v, $keys, true);
+        if (! in_array($f['type'], self::PICK_TYPES, true)) {
+            $out[] = "{$T} 「{$label}」은 선택 항목만 보기를 API 로 불러올 수 있습니다";
+        }
+        if ($k['tool'] === '') {
+            $out[] = "{$T} 「{$label}」의 API 도구를 골라 주세요";
+        }
+        $inputs = array_values($k['inputs']);
+        if (count($inputs) > $L['sourceInputs'] || array_filter($inputs, fn (string $v): bool => preg_match(self::KEY, $v) !== 1) !== []) {
+            $out[] = "{$T} 「{$label}」의 API 입력은 {$L['sourceInputs']}개까지이고 항목 · 변수 이름만 넣을 수 있습니다";
+        }
+        if (array_filter($inputs, fn (string $v): bool => $at($v) !== false && $at($v) >= $i) !== []) {
+            $out[] = "{$T} 「{$label}」의 API 입력은 앞에 있는 항목만 쓸 수 있습니다";
+        }
+        $hidden = function (string $v) use ($at, $fields, $i): bool {
+            $j = $at($v);
+            if ($j === false || $j >= $i) {
+                return false;
+            }
+            $x = $fields[$j];
+
+            return $x['mask'] !== '' || $x['type'] === 'phone_verify' || $x['type'] === 'bizno';
+        };
+        if (array_filter($inputs, $hidden) !== []) {
+            $out[] = "{$T} 「{$label}」의 API 입력에는 가리는 항목을 쓸 수 없습니다";
+        }
+        $pi = $f['parent'] !== '' ? $at($f['parent']) : false;
+        if ($pi !== false && ! in_array($f['parent'], $inputs, true)) {
+            $out[] = "{$T} 「{$label}」은 상위 항목 「{$fields[$pi]['label']}」을 API 입력에 넣어야 합니다";
+        }
+        $bad = fn (string $p): bool => $p !== '' && (mb_strlen($p) > $L['sourcePath'] || preg_match(self::CHECK_PATH, $p) !== 1);
+        if ($k['value'] === '' || $bad($k['list']) || $bad($k['value']) || $bad($k['label'])) {
+            $out[] = "{$T} 「{$label}」의 응답 경로는 점으로 이은 영문 · 숫자 · 밑줄 {$L['sourcePath']}자까지입니다(예: data.items)";
+        }
+        if (mb_strlen($k['emptyText']) > $L['emptyText']) {
+            $out[] = "{$T} 「{$label}」의 0건 문구는 {$L['emptyText']}자까지입니다";
+        }
+
+        return $out;
     }
 
     /** @return list<array<string, mixed>> */
@@ -202,7 +280,8 @@ class FormRules
                 $p = $pi === false ? null : $fields[$pi];
                 if ($p === null || $pi >= $i || ! in_array($p['type'], self::PICK_TYPES, true)) {
                     $out[] = "{$T} 「{$label}」의 상위 항목은 앞에 있는 선택 항목만 쓸 수 있습니다";
-                } else {
+                } elseif ($p['source'] === null) {
+                    // 상위가 API 로 불러오는 항목이면 상위값을 미리 알 수 없어 보지 않는다
                     $parentValues = array_column($p['choices'], 'value');
                     $wrong = array_values(array_filter($choices, fn (array $o): bool => ! in_array($o['parent'], $parentValues, true)));
                     if ($wrong !== []) {
@@ -211,6 +290,9 @@ class FormRules
                 }
             } elseif (array_filter($choices, fn (array $o): bool => $o['parent'] !== '') !== []) {
                 $out[] = "{$T} 「{$label}」의 보기에 상위값이 있는데 상위 항목을 고르지 않았습니다";
+            }
+            if ($f['source'] !== null) {
+                array_push($out, ...self::sourceErrors($f, $i, $fields, $T));
             }
             if (array_key_exists('columns', $r) && $f['columns'] === 0) {
                 $out[] = "{$T} 「{$label}」의 버튼 배치는 한 줄에 1~4개입니다";
@@ -347,7 +429,7 @@ class FormRules
             $out[] = "{$title}에 입력 항목이 없습니다";
         }
         foreach ($fields as $f) {
-            if (in_array($f['type'], self::PICK_TYPES, true) && $f['choices'] === []) {
+            if (in_array($f['type'], self::PICK_TYPES, true) && $f['source'] === null && $f['choices'] === []) {
                 $out[] = "{$title} 「{$f['label']}」에 보기가 없습니다";
             }
         }
