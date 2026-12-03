@@ -155,6 +155,27 @@ class PreviewApiTest extends TestCase
             && $request['tool'] === 'shop_search' && $request['inputs'] === ['검색어' => '코트']);
     }
 
+    public function test_options_trial_sends_the_field_and_inputs_with_saved_settings(): void
+    {
+        $this->runtimeAnswers(['state' => 'ok', 'count' => 2, 'choices' => [['value' => 'GN', 'label' => '강남점']]]);
+        $flow = Flow::factory()->create();
+        $field = ['key' => 'branch', 'type' => 'select', 'source' => ['tool' => 'sample_branches', 'inputs' => ['지역' => 'region'], 'list' => 'branches', 'value' => 'code', 'label' => 'name']];
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/options", ['field' => $field, 'inputs' => ['지역' => 'SEOUL']])
+            ->assertOk()->assertJsonPath('data.count', 2);
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/preview/options'
+            && $request['field']['source']['tool'] === 'sample_branches' && $request['inputs'] === ['지역' => 'SEOUL'] && ! isset($request['fetch']) && isset($request['snapshot']));
+    }
+
+    public function test_options_trial_needs_a_field_with_a_tool(): void
+    {
+        $this->runtimeAnswers([]);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/options", ['field' => ['key' => 'x', 'type' => 'select']])->assertUnprocessable();
+        Http::assertNothingSent();
+    }
+
     public function test_classify_sends_the_texts_with_a_draft_snapshot(): void
     {
         $this->runtimeAnswers(['results' => [['text' => '예약 변경할게요', 'kind' => 'intent']]]);

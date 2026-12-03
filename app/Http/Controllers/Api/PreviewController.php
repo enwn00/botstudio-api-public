@@ -112,6 +112,26 @@ class PreviewController extends Controller
     }
 
     /**
+     * API 선택지 시험 호출 — 입력 폼 설정 창의 [시험 호출]. 저장하기 전의 항목 설정(field)과 도구 입력마다의 시험 값으로 꺼낸 보기(앞 10개) · 개수 · 상태를 본다.
+     * 도구 정의는 저장된 봇 설정에서만 읽는다. 읽기 전용 데모에서는 「바깥 가져오기 끔」을 붙여 예시 API 도구(흉내 응답)만 부른다.
+     */
+    public function options(Request $request, Bot $bot): JsonResponse
+    {
+        $body = $this->jsonBody($request);
+        $field = $body->field ?? null;
+        if (! is_object($field) || ! is_object($field->source ?? null) || ! is_string($field->source->tool ?? null) || $field->source->tool === '') {
+            $this->failWith('field', ['보기를 API 로 불러오는 항목 설정(field.source 의 도구)을 보내 주세요.']);
+        }
+
+        return $this->forward('/internal/preview/options', [
+            'snapshot' => ReleaseSnapshot::preview($bot),
+            'field' => $field,
+            'inputs' => is_object($body->inputs ?? null) ? $body->inputs : new \stdClass,
+            ...$this->fetchFlag(),
+        ]);
+    }
+
+    /**
      * 읽기 전용 데모에서는 「바깥 가져오기 끔」을 붙인다 — 로그인하지 않은 방문자가 저장하지 않은 설정(웹 콘텐츠 주소 · 이미지 주소)을 보내도
      * 대화 실행 서비스가 그 주소를 가져오지 않는다.
      *
