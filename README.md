@@ -1,5 +1,7 @@
 # botstudio-api
 
+[![CI](https://github.com/enwn00/botstudio-api-public/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/enwn00/botstudio-api-public/actions/workflows/test.yml)
+
 봇 스튜디오의 설계 서비스입니다. 봇 · 시나리오 · 인텐트 · 엔터티 · 스킨을 저장하고, 검사와 공개(버전)를 맡습니다. 관리자 페이지가 부릅니다.
 고객과의 대화는 이 서비스가 아니라 대화 실행 서비스(`botstudio-runtime`)가 합니다. 이 서비스는 고객에게 나가야 하는 내용을 릴리스로 묶어 그쪽에 넘깁니다.
 
