@@ -117,6 +117,33 @@ class DemoCatchUpTest extends TestCase
         $this->assertSame('nb5', collect($tour->refresh()->graph->edges)->firstWhere('id', 'eb7')->to);
     }
 
+    public function test_it_updates_old_no_answer_texts_to_the_single_shape(): void
+    {
+        $this->app['env'] = 'local';
+        $this->seed(PrototypeSeeder::class);
+        // 1-3 에서 근거 없을 때의 말을 맞추기 전의 DB — 폴백 「잘 이해하지 못했어요」, 지점 둘러보기 「그 외」 안내는 옛 문구
+        $setText = function (string $flowKey, string $nodeId, string $text): Flow {
+            $flow = Flow::where('bot_id', 'b1')->where('flow_key', $flowKey)->firstOrFail();
+            foreach (['graph', 'live_graph'] as $column) {
+                $graph = $flow->{$column};
+                collect($graph->nodes)->firstWhere('id', $nodeId)->cfg->text = $text;
+                $flow->{$column} = $graph;
+            }
+            $flow->save();
+
+            return $flow;
+        };
+        $fallback = $setText('f_fallback', 'n4v', '잘 이해하지 못했어요. 「상담사」라고 하시면 연결해 드려요.');
+        $tour = $setText('f_branches', 'nb7', '관리자가 고친 안내');
+
+        $this->artisan('demo:catch-up')->expectsOutputToContain('못 알아들었을 때 ›')->assertSuccessful();
+
+        foreach (['graph', 'live_graph'] as $column) {
+            $this->assertStringStartsWith('죄송해요, 그 부분은 제가 정확히 안내해 드리기 어려워요.', collect($fallback->refresh()->{$column}->nodes)->firstWhere('id', 'n4v')->cfg->text, $column);
+        }
+        $this->assertSame('관리자가 고친 안내', collect($tour->refresh()->graph->nodes)->firstWhere('id', 'nb7')->cfg->text, '고친 노드는 덮어쓰지 않는다');
+    }
+
     public function test_it_refuses_outside_local(): void
     {
         $this->app['env'] = 'production';
