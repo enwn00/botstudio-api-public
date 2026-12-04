@@ -29,6 +29,9 @@ jobs:
       - name: 코드 모양(pint)
         run: vendor/bin/pint --test
 
+      - name: 정적 분석(PHPStan · Larastan)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
       - name: 테스트
         run: php artisan test --compact
 
