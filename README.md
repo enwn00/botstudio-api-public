@@ -2,6 +2,13 @@
 
 [![CI](https://github.com/enwn00/botstudio-api-public/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/enwn00/botstudio-api-public/actions/workflows/test.yml)
 
+> **전체에서 맡는 일**
+> - 봇 스튜디오(시나리오 + 문서 답 챗봇을 만드는 도구)에서 **설계 서비스**를 맡습니다 — 관리자가 만드는 봇 · 시나리오 · 지식 문서의 초안을 저장하고 검사합니다.
+> - 관리자가 공개하면 공개한 것만 묶은 **릴리스**를 만들어 대화 실행 서비스(`botstudio-runtime`)로 보냅니다.
+> - 고객과 직접 대화하지 않고, 실행 서비스의 DB 도 읽지 않습니다.
+>
+> 전체 구조 · 띄우는 법 · 잰 값은 [botstudio-docker README](https://github.com/enwn00/botstudio-docker-public#readme)에 있습니다.
+
 봇 스튜디오의 설계 서비스입니다. 봇 · 시나리오 · 인텐트 · 엔터티 · 스킨을 저장하고, 검사와 공개(버전)를 맡습니다. 관리자 페이지가 부릅니다.
 고객과의 대화는 이 서비스가 아니라 대화 실행 서비스(`botstudio-runtime`)가 합니다. 이 서비스는 고객에게 나가야 하는 내용을 릴리스로 묶어 그쪽에 넘깁니다.
 
