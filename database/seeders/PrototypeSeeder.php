@@ -25,15 +25,24 @@ class PrototypeSeeder extends Seeder
     /**
      * 처음 데이터에서 고친 노드 — demo:catch-up 이 이미 있는 예시 봇에도 그 노드의 설정을 처음 데이터 것으로 바꾼다.
      * 관리자가 고친 노드를 덮어쓰지 않도록, 고치기 전의 처음 데이터 모양일 때만 바꾼다(old 가 그 판정).
-     * 봇 → 시나리오 → 노드 → 판정('end_text': 맺음말이 옛 문구 · 'no_field:{key}': 그 항목이 아직 없는 폼)
+     * 봇 → 시나리오 → 노드 → 판정('end_text': 맺음말이 옛 문구 · 'text:{옛 문구}': 안내 문구가 그 옛 문구 · 'no_field:{key}': 그 항목이 아직 없는 폼)
      */
     private const NODE_UPDATES = [
         'b1' => [
             'f_coupon' => ['nc2' => 'no_field:coupon_region', 'nc4' => 'end_text'],
-            'f_branches' => ['nb6' => 'end_text'],
+            'f_branches' => ['nb6' => 'end_text', 'nb7' => 'text:'.self::OLD_BUTTON_AGAIN],
             'f_move_in' => ['nm4' => 'end_text'],
+            'f_fallback' => ['n4v' => 'text:'.self::OLD_NO_UNDERSTAND],
+        ],
+        'b2' => [
+            'f5e' => ['n5h' => 'text:'.self::OLD_NO_UNDERSTAND],
         ],
     ];
+
+    /** 1-3 에서 근거 없을 때의 말을 「죄송해요, 그 부분은 제가 정확히 안내해 드리기 어려워요. …」 한 모양으로 맞추기 전의 문구 */
+    private const OLD_NO_UNDERSTAND = '잘 이해하지 못했어요. 「상담사」라고 하시면 연결해 드려요.';
+
+    private const OLD_BUTTON_AGAIN = '그 부분은 제가 안내해 드리기 어려워요. 궁금한 점은 편하게 물어보시고, 아래에서 골라 주세요.';
 
     /**
      * 처음 데이터에서 이음선을 바꾼 시나리오 — demo:catch-up 이 이미 있는 예시 봇에도 처음 데이터 것으로 바꾼다.
@@ -292,6 +301,9 @@ class PrototypeSeeder extends Seeder
         }
         if ($old === 'end_text') {
             return ($cfg->text ?? null) === self::OLD_END_TEXT;
+        }
+        if (str_starts_with($old, 'text:')) {
+            return ($cfg->text ?? null) === substr($old, strlen('text:'));
         }
         if (str_starts_with($old, 'no_field:')) {
             $key = substr($old, strlen('no_field:'));
