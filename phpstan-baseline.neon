@@ -1,0 +1,367 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Call to function array_key_exists\(\) with ''tools'' and array\{\}\|array\{skin\?\: array\<string, mixed\>, intro\?\: array\<string, mixed\>\} will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Call to function is_array\(\) with null will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Offset ''tools'' on string\|null on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Flow\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Parameter \#1 \$saved of static method App\\Support\\BotNlu\:\:thresholds\(\) expects array\<string, mixed\>\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Property App\\Models\\Bot\:\:\$channels \(string\) does not accept list\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Property App\\Models\\Bot\:\:\$contexts \(string\) does not accept list\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Property App\\Models\\Bot\:\:\$entities \(string\|null\) does not accept list\<array\<string, list\<array\<string, list\<string\>\|string\>\>\|string\>\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Property App\\Models\\Bot\:\:\$evals \(string\) does not accept list\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Property App\\Models\\Bot\:\:\$intents \(string\) does not accept list\<array\<string, list\<array\<string, bool\|string\>\>\|string\>\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Property App\\Models\\Bot\:\:\$intents \(string\) does not accept list\<array\<string, mixed\>\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Property App\\Models\\Bot\:\:\$nlu \(string\|null\) does not accept array\<string, float\|string\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Property App\\Models\\Bot\:\:\$nlu \(string\|null\) does not accept array\<string, float\|string\|null\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Property App\\Models\\Bot\:\:\$settings \(string\|null\) does not accept array\<string, array\<string, mixed\>\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Api/BotController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:published\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/FlowController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\FlowController\:\:findFlow\(\) should return App\\Models\\Flow but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/FlowController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\FlowController\:\:flowsOf\(\) should return list\<array\{key\: string, name\: string, kind\: string, active\: bool, live\: object\|null\}\> but returns array\<int, array\{key\: string, name\: string, kind\: string, active\: bool, live\: string\|null\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/FlowController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{key\: string, name\: string, kind\: string, active\: bool, live\: string\|null\}, Closure\(App\\Models\\Flow\)\: array\{key\: string, name\: string, kind\: string, active\: bool, live\: string\|null\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/FlowController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Flow\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/FlowController.php
+
+		-
+			message: '#^Parameter \#1 \$settings of static method App\\Support\\GraphValidator\:\:botToolInputs\(\) expects array\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/FlowController.php
+
+		-
+			message: '#^Parameter \#1 \$time of static method App\\Support\\DisplayTime\:\:short\(\) expects Illuminate\\Support\\Carbon\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/FlowController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\KnowledgeController\:\:findDoc\(\) should return App\\Models\\KnowledgeDoc but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/KnowledgeController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Flow\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/KnowledgeController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$flow_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/BotResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$memo\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/BotResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$published_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/BotResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$version\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/BotResource.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Resources/BotResource.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Resources/BotResource.php
+
+		-
+			message: '#^Parameter \#1 \$saved of static method App\\Support\\BotNlu\:\:thresholds\(\) expects array\<string, mixed\>\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Resources/BotResource.php
+
+		-
+			message: '#^Parameter \#2 \$saved of static method App\\Support\\BotSettings\:\:merged\(\) expects array\<string, mixed\>\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Resources/BotResource.php
+
+		-
+			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, kind\: string, active\: bool, graph\: object, live\: array\{ver\: int, graph\: object, at\: string\}\|null, updated\: string\} but returns array\{id\: string, name\: string, kind\: string, active\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, graph\: string\|null, at\: string\}\|null, updated\: string\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Resources/FlowResource.php
+
+		-
+			message: '#^Parameter \#1 \$time of static method App\\Support\\DisplayTime\:\:short\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Resources/FlowResource.php
+
+		-
+			message: '#^Parameter \#1 \$time of static method App\\Support\\DisplayTime\:\:short\(\) expects Illuminate\\Support\\Carbon\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Resources/FlowResource.php
+
+		-
+			message: '#^Parameter \#1 \$time of static method App\\Support\\DisplayTime\:\:short\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Resources/KnowledgeDocResource.php
+
+		-
+			message: '#^Parameter \#1 \$time of static method App\\Support\\DisplayTime\:\:short\(\) expects Illuminate\\Support\\Carbon\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Resources/KnowledgeDocResource.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{id\: string, name\: string, desc\: string, type\: string, values\: list\<array\{value\: string, synonyms\: list\<non\-empty\-string\>\}\>, pattern\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Support/BotNlu.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{name\: string, desc\: string, examples\: list\<array\{text\: non\-empty\-string, trained\: bool\}\>, slots\: list\<array\{name\: string, entity\: string\}\>, answer\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Support/BotNlu.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{name\: string, desc\: string, examples\: list\<array\{text\: string, trained\: bool\}\>, slots\: list\<array\<mixed, mixed\>\>, answer\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Support/BotNlu.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:published\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Support/Drafting/ScenarioDrafter.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{key\: string, name\: string, kind\: string, active\: bool, live\: string\|null\}, Closure\(App\\Models\\Flow\)\: array\{key\: string, name\: string, kind\: string, active\: bool, live\: string\|null\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/Drafting/ScenarioDrafter.php
+
+		-
+			message: '#^Parameter \#1 \$settings of static method App\\Support\\GraphValidator\:\:botToolInputs\(\) expects array\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/Drafting/ScenarioDrafter.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Support/GraphValidator.php
+
+		-
+			message: '#^Parameter \#1 \$array \(array\{0\?\: non\-empty\-string\}\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Support/KnowledgeChunker.php
+
+		-
+			message: '#^Parameter \#1 \$time of static method App\\Support\\DisplayTime\:\:short\(\) expects Illuminate\\Support\\Carbon\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/ReleasePublisher.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>last_error" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Support/ReleasePublisher.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:published\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Support/ReleaseSnapshot.php
+
+		-
+			message: '#^Offset ''tools'' does not exist on array\{skin\: array\<string, mixed\>, intro\: array\<string, mixed\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Support/ReleaseSnapshot.php
+
+		-
+			message: '#^Parameter \#1 \$array \(array\{\}\|string\) to function array_values is empty, call has no effect\.$#'
+			identifier: arrayValues.empty
+			count: 1
+			path: app/Support/ReleaseSnapshot.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, name\: string, kind\: string, active\: bool, graph\: string\}, Closure\(App\\Models\\Flow\)\: array\{id\: string, name\: string, kind\: string, active\: bool, graph\: string\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/ReleaseSnapshot.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, name\: string, kind\: string, ver\: int\<0, max\>\|null, graph\: string\|null\}, Closure\(App\\Models\\Flow\)\: array\{id\: string, name\: string, kind\: string, ver\: int\<0, max\>\|null, graph\: string\|null\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/ReleaseSnapshot.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, title\: string, body\: string, ver\: 0\}, Closure\(App\\Models\\KnowledgeDoc\)\: array\{id\: string, title\: string, body\: string, ver\: 0\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/ReleaseSnapshot.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Flow\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/ReleaseSnapshot.php
+
+		-
+			message: '#^Parameter \#1 \$saved of static method App\\Support\\BotNlu\:\:thresholds\(\) expects array\<string, mixed\>\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/ReleaseSnapshot.php
+
+		-
+			message: '#^Parameter \#2 \$saved of static method App\\Support\\BotSettings\:\:merged\(\) expects array\<string, mixed\>\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/ReleaseSnapshot.php
+
+		-
+			message: '#^Call to function is_object\(\) with string\|null will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 2
+			path: database/seeders/PrototypeSeeder.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 2
+			path: database/seeders/PrototypeSeeder.php
+
+		-
+			message: '#^Method Database\\Seeders\\PrototypeSeeder\:\:isOld\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: database/seeders/PrototypeSeeder.php
+
+		-
+			message: '#^Result of \|\| is always true\.$#'
+			identifier: booleanOr.alwaysTrue
+			count: 2
+			path: database/seeders/PrototypeSeeder.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 2
+			path: database/seeders/PrototypeSeeder.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: database/seeders/PrototypeSeeder.php

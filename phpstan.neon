@@ -1,0 +1,12 @@
+# 정적 분석(Larastan). 처음 넣을 때(1-4, 2026-12-04) 있던 67건은 phpstan-baseline.neon 에 적어 두고 새 코드부터 막는다.
+# 대부분 타입 정보가 모자라 나는 것(배열 캐스트 · 관계 스코프)이라, 모델에 @property 를 적으며 줄여 간다.
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+        - routes
+        - database/seeders
