@@ -82,6 +82,41 @@ class DemoCatchUpTest extends TestCase
         $this->artisan('demo:catch-up')->expectsOutputToContain('더할 것이 없습니다')->assertSuccessful();
     }
 
+    public function test_it_reroutes_changed_seed_edges_only_while_they_still_point_to_the_old_node(): void
+    {
+        $this->app['env'] = 'local';
+        $this->seed(PrototypeSeeder::class);
+        // 처음 데이터가 「지점 둘러보기」 버튼의 「그 외」를 끝(nb6)으로 보내던 때의 DB 를 흉내 낸다
+        $tour = Flow::where('bot_id', 'b1')->where('flow_key', 'f_branches')->firstOrFail();
+        foreach (['graph', 'live_graph'] as $column) {
+            $graph = $tour->{$column};
+            $graph->nodes = array_values(array_filter($graph->nodes, fn (object $n): bool => $n->id !== 'nb7'));
+            $graph->edges = array_values(array_filter($graph->edges, fn (object $e): bool => $e->id !== 'eb8'));
+            collect($graph->edges)->firstWhere('id', 'eb7')->to = 'nb6';
+            $tour->{$column} = $graph;
+        }
+        $tour->save();
+
+        $this->artisan('demo:catch-up')->expectsOutputToContain('지점 둘러보기 › 그 외')->assertSuccessful();
+
+        $tour->refresh();
+        foreach (['graph', 'live_graph'] as $column) {
+            $edges = collect($tour->{$column}->edges)->keyBy('id');
+            $this->assertSame('nb7', $edges['eb7']->to, $column);
+            $this->assertSame(['nb7', '다음', 'nb4'], [$edges['eb8']->from, $edges['eb8']->port, $edges['eb8']->to], $column);
+            $this->assertSame(1, collect($tour->{$column}->nodes)->where('id', 'nb7')->count(), $column);
+        }
+        $this->artisan('demo:catch-up')->expectsOutputToContain('더할 것이 없습니다')->assertSuccessful();
+
+        // 관리자가 「그 외」를 다른 곳으로 이었으면 그대로 둔다
+        $graph = $tour->graph;
+        collect($graph->edges)->firstWhere('id', 'eb7')->to = 'nb5';
+        $tour->graph = $graph;
+        $tour->save();
+        $this->artisan('demo:catch-up')->expectsOutputToContain('더할 것이 없습니다')->assertSuccessful();
+        $this->assertSame('nb5', collect($tour->refresh()->graph->edges)->firstWhere('id', 'eb7')->to);
+    }
+
     public function test_it_refuses_outside_local(): void
     {
         $this->app['env'] = 'production';

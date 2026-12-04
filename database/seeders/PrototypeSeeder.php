@@ -35,6 +35,16 @@ class PrototypeSeeder extends Seeder
         ],
     ];
 
+    /**
+     * 처음 데이터에서 이음선을 바꾼 시나리오 — demo:catch-up 이 이미 있는 예시 봇에도 처음 데이터 것으로 바꾼다.
+     * 이음선이 아직 처음 데이터의 옛 도착 노드를 가리킬 때만 바꾸고(관리자가 고쳤으면 그대로), 처음 데이터에 새로 생긴 노드 · 이음선을 더한다.
+     * 봇 → 시나리오 → 이음선 → 옛 도착 노드
+     */
+    private const EDGE_UPDATES = [
+        // 1-2: 「지점 둘러보기」 버튼의 「그 외」가 끝으로 가 엉뚱한 말에 아무 답 없이 끝났다 → 안내 한 줄 뒤 버튼으로 돌아간다
+        'b1' => ['f_branches' => ['eb7' => 'nb6']],
+    ];
+
     public function run(): void
     {
         if (Bot::query()->exists()) {
@@ -174,7 +184,7 @@ class PrototypeSeeder extends Seeder
                     ]);
                 }
             }
-            $changedNodes = $this->updateNodes($bot, $data, $newFlows);
+            $changedNodes = [...$this->updateNodes($bot, $data, $newFlows), ...$this->updateEdges($bot, $data, $newFlows)];
             if ($newIntents !== [] || $newFlows !== [] || $changedNodes !== []) {
                 $added[$bot->id] = ['intents' => array_column($newIntents, 'name'), 'flows' => $newFlows, 'nodes' => $changedNodes];
             }
@@ -215,6 +225,56 @@ class PrototypeSeeder extends Seeder
                     $touched = true;
                 }
                 $flow->{$column} = $graph;
+            }
+            if ($touched) {
+                $flow->save();
+            }
+        }
+
+        return array_values(array_unique($changed));
+    }
+
+    /**
+     * 있는 시나리오의 바뀐 이음선(EDGE_UPDATES)을 처음 데이터 것으로 바꾸고, 처음 데이터에만 있는 노드 · 이음선을 더한다 — 이음선이 옛 도착 노드를 가리킬 때만.
+     *
+     * @param  list<string>  $newFlows  방금 더한 시나리오 이름
+     * @return list<string> 바꾼 이음선(「시나리오 › 출구 이름」)
+     */
+    private function updateEdges(Bot $bot, object $data, array $newFlows): array
+    {
+        $changed = [];
+        foreach (self::EDGE_UPDATES[$bot->id] ?? [] as $flowKey => $edges) {
+            $seed = collect($data->flows)->firstWhere('id', $flowKey);
+            $flow = Flow::where('bot_id', $bot->id)->where('flow_key', $flowKey)->first();
+            if (! $seed || ! $flow || in_array($flow->name, $newFlows, true)) {
+                continue;
+            }
+            $touched = false;
+            foreach (['graph' => $seed->graph, 'live_graph' => $seed->live->graph ?? null] as $column => $seedGraph) {
+                $graph = $flow->{$column};
+                if (! is_object($graph) || ! is_object($seedGraph)) {
+                    continue;
+                }
+                $hit = false;
+                foreach ($edges as $edgeId => $oldTo) {
+                    $edge = collect($graph->edges ?? [])->firstWhere('id', $edgeId);
+                    $fresh = collect($seedGraph->edges)->firstWhere('id', $edgeId);
+                    if (! $edge || ! $fresh || ($edge->to ?? null) !== $oldTo) {
+                        continue;
+                    }
+                    $edge->to = $fresh->to;
+                    $changed[] = "{$flow->name} › ".($edge->port ?? $edgeId);
+                    $hit = true;
+                }
+                if (! $hit) {
+                    continue;
+                }
+                $nodeIds = collect($graph->nodes ?? [])->pluck('id')->all();
+                $edgeIds = collect($graph->edges ?? [])->pluck('id')->all();
+                $graph->nodes = [...($graph->nodes ?? []), ...array_values(array_filter($seedGraph->nodes, fn (object $n): bool => ! in_array($n->id, $nodeIds, true)))];
+                $graph->edges = [...($graph->edges ?? []), ...array_values(array_filter($seedGraph->edges, fn (object $e): bool => ! in_array($e->id, $edgeIds, true)))];
+                $flow->{$column} = $graph;
+                $touched = true;
             }
             if ($touched) {
                 $flow->save();
