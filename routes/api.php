@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\FlowController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\KnowledgeController;
+use App\Http\Controllers\Api\MetricsController;
 use App\Http\Controllers\Api\PreviewController;
 use App\Http\Controllers\Api\ReleaseController;
 use Illuminate\Support\Facades\Route;
@@ -61,6 +62,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/bots/{bot}/conversations', [ConversationController::class, 'index']);
         Route::get('/bots/{bot}/conversations/stats', [ConversationController::class, 'stats']);
         Route::get('/bots/{bot}/conversations/{sessionId}', [ConversationController::class, 'show']);
+
+        // 대화 턴 지표 — 대화 실행 서비스의 /internal/metrics 를 그대로 넘긴다(읽기 전용 데모에서는 보여 주지 않는다)
+        Route::get('/metrics', MetricsController::class);
 
         // 처음 데이터로 되돌리기 — 로컬에서만. 예시 봇만 다시 넣고 다른 봇은 남긴다(GET 은 확인 창에 보일 목록)
         Route::get('/demo/reset', [DemoController::class, 'plan']);

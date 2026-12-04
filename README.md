@@ -51,13 +51,18 @@
 | POST | `/bots/{bot}/ai/draft` | 말로 만들기 — `prompt` · `tools` 로 Claude 가 그래프를 만들고 공개 검사로 본 뒤 돌려준다(저장하지 않음, 막히면 오류를 넣어 최대 2번 다시). 키(`ANTHROPIC_API_KEY`)가 없으면 503. 실제 키로 부르는 것은 보류(사용자 지시로 비공개 유지) |
 | GET | `/bots/{bot}/conversations` · `/bots/{bot}/conversations/{sessionId}` | 대화 기록 — 고객과 실제로 나눈 대화의 목록과, 대화 하나의 메시지 · 실행 기록. 대화 실행 서비스에서 읽어 온다(다른 봇의 대화는 404). 읽기 전용 데모에서는 403 |
 | GET | `/bots/{bot}/conversations/stats?days=7` | 최근 며칠의 대화를 결과별로 센 것과 못 알아들은 말(가려서, 많이 나온 순). 읽기 전용 데모에서는 403 |
+| GET | `/metrics` | 대화 턴 지표 — 대화 실행 서비스의 `/internal/metrics` 를 그대로 넘김(아래 「지표 API」). 읽기 전용 데모에서는 403 |
 | GET | `/demo/reset` | 되돌리면 다시 넣을 예시 봇 · 그대로 남는 봇(`APP_ENV=local` 에서만) |
 | POST | `/demo/reset` | 처음 데이터로 되돌리기 — 예시 봇만 다시 넣고 다른 봇은 남김(`APP_ENV=local` 에서만) |
+
+### 지표 API — `GET /api/v1/metrics` (3-9)
+
+관리자가 로그인한 뒤 부르면, 설계 서비스가 내부 비밀(`X-Internal-Secret`)을 붙여 대화 실행 서비스의 `GET /internal/metrics` 를 읽고 받은 JSON 을 고치지 않고 `{"data": …}` 로 감싸 돌려준다. 안에는 최근 창(`window`) · 서비스를 띄운 뒤 누적(`total`) · 나누기 결과별(`byRoute`) · 턴 안 단계별 시간(`byStage`, p50 · p95)이 있다. 모양과 실제 값은 docker 저장소 `docs/로그_지표.md`. 대화 실행 서비스 주소는 설정값 `RUNTIME_URL`(`services.runtime.url`)이다. 로그인하지 않으면 401, 주소가 비었거나 대화 실행 서비스가 응답하지 않으면 503 과 짧은 안내 문장, 내부 비밀이 틀리거나 서비스가 오류를 내면 502, 읽기 전용 데모에서는 runtime 을 부르지 않고 403. 시험: `tests/Feature/MetricsApiTest.php`.
 
 ## 구조
 
 ```
-app/Http/Controllers/Api/    Health · Bot · Flow · Release · Demo
+app/Http/Controllers/Api/    Health · Bot · Flow · Release · Demo · Metrics
 app/Http/Resources/          BotResource · FlowResource
 app/Models/                  Bot · Flow · FlowPublish · BotRelease
 app/Console/Commands/        DeliverReleases(`releases:deliver`) · PruneReleases(`releases:prune`)
