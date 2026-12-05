@@ -32,8 +32,8 @@ class AuthController extends Controller
     public function login(Request $request): JsonResponse
     {
         $body = $this->jsonBody($request);
-        $email = Str::lower(trim((string) ($body->email ?? '')));
-        $password = (string) ($body->password ?? '');
+        $email = Str::lower(trim($this->textField($body, 'email')));
+        $password = $this->textField($body, 'password');
         if ($email === '' || $password === '') {
             $this->failWith('email', ['이메일과 비밀번호를 넣어 주세요.']);
         }

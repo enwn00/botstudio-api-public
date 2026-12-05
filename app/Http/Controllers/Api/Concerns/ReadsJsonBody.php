@@ -20,6 +20,23 @@ trait ReadsJsonBody
         return $body;
     }
 
+    /**
+     * 본문의 글자 칸을 읽는다. 없거나 null 이면 $default, 글자가 아니면(배열 · 객체 · 숫자 · 참거짓) 422.
+     * (string) 으로 바로 바꾸면 배열 · 객체에서 PHP 오류가 나 500 이 되므로(3-10) 본문의 글자 칸은 모두 이것으로 읽는다.
+     */
+    protected function textField(object $body, string $field, string $default = ''): string
+    {
+        $value = $body->{$field} ?? null;
+        if ($value === null) {
+            return $default;
+        }
+        if (! is_string($value)) {
+            $this->failWith($field, ["{$field} 값은 글자로 넣어 주세요."]);
+        }
+
+        return $value;
+    }
+
     /** @param list<string> $messages */
     protected function failWith(string $field, array $messages): never
     {
