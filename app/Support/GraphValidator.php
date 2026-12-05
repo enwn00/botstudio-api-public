@@ -22,6 +22,8 @@ final class GraphValidator
         'sample_coupon' => ['쿠폰 번호'],
         'sample_regions' => [],
         'sample_branches' => ['지역'],
+        'sample_dates' => ['지점'],
+        'sample_address' => ['검색어'],
     ];
 
     /**
