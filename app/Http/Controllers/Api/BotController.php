@@ -30,7 +30,7 @@ class BotController extends Controller
     public function store(Request $request, ReleasePublisher $releases): JsonResponse
     {
         $body = $this->jsonBody($request);
-        $name = trim((string) ($body->name ?? ''));
+        $name = trim($this->textField($body, 'name'));
         if ($name === '' || mb_strlen($name) > 80) {
             $this->failWith('name', ['봇 이름은 1~80자로 넣어 주세요.']);
         }
@@ -50,7 +50,7 @@ class BotController extends Controller
             $bot = Bot::create([
                 'id' => 'b'.Str::lower(Str::random(10)),
                 'name' => $name,
-                'description' => mb_substr(trim((string) ($body->desc ?? '')), 0, 200),
+                'description' => mb_substr(trim($this->textField($body, 'desc')), 0, 200),
                 'channels' => $this->toArray($body->channels ?? ['웹 채팅']),
                 'created_on' => now()->toDateString(),
                 'intents' => $intents,
@@ -88,14 +88,14 @@ class BotController extends Controller
     {
         $body = $this->jsonBody($request);
         if (isset($body->name)) {
-            $name = trim((string) $body->name);
+            $name = trim($this->textField($body, 'name'));
             if ($name === '' || mb_strlen($name) > 80) {
                 $this->failWith('name', ['봇 이름은 1~80자로 넣어 주세요.']);
             }
             $bot->name = $name;
         }
         if (isset($body->desc)) {
-            $bot->description = mb_substr(trim((string) $body->desc), 0, 200);
+            $bot->description = mb_substr(trim($this->textField($body, 'desc')), 0, 200);
         }
         foreach (['channels', 'contexts', 'evals'] as $field) {
             if (property_exists($body, $field)) {

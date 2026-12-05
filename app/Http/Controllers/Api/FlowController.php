@@ -25,14 +25,14 @@ class FlowController extends Controller
     public function store(Request $request, Bot $bot): JsonResponse
     {
         $body = $this->jsonBody($request);
-        $key = (string) ($body->id ?? '');
+        $key = $this->textField($body, 'id');
         if (! preg_match(self::KEY_PATTERN, $key)) {
             $this->failWith('id', ['시나리오 키는 영문·숫자·밑줄 1~40자입니다.']);
         }
         if ($bot->flows()->where('flow_key', $key)->exists()) {
             $this->failWith('id', ['이미 있는 시나리오 키입니다.']);
         }
-        $name = $this->validName($body->name ?? '');
+        $name = $this->validName($this->textField($body, 'name'));
         $errors = GraphValidator::saveErrors($body->graph ?? null);
         if ($errors !== []) {
             $this->failWith('graph', $errors);
@@ -57,7 +57,7 @@ class FlowController extends Controller
         $flow = $this->findFlow($bot, $flowKey);
         $body = $this->jsonBody($request);
         if (property_exists($body, 'name')) {
-            $flow->name = $this->validName($body->name);
+            $flow->name = $this->validName($this->textField($body, 'name'));
         }
         if (property_exists($body, 'active')) {
             if ((bool) $body->active && ! $flow->active) {
@@ -111,7 +111,7 @@ class FlowController extends Controller
         if ($errors !== []) {
             $this->failWith('graph', $errors);
         }
-        $memo = mb_substr(trim((string) ($body->memo ?? '')), 0, 200);
+        $memo = mb_substr(trim($this->textField($body, 'memo')), 0, 200);
 
         $publish = DB::transaction(function () use ($bot, $flow, $graph, $memo) {
             $version = ($flow->live_version ?? 0) + 1;
@@ -166,9 +166,9 @@ class FlowController extends Controller
         }
     }
 
-    private function validName(mixed $name): string
+    private function validName(string $name): string
     {
-        $name = trim((string) $name);
+        $name = trim($name);
         if ($name === '' || mb_strlen($name) > 80) {
             $this->failWith('name', ['시나리오 이름은 1~80자로 넣어 주세요.']);
         }

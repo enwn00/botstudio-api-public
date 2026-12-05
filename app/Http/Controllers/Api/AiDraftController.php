@@ -23,7 +23,7 @@ class AiDraftController extends Controller
             return response()->json(['message' => '언어 모델 키(ANTHROPIC_API_KEY)가 없어 말로 만들기를 쓸 수 없습니다.'], 503);
         }
         $body = $this->jsonBody($request);
-        $prompt = trim((string) ($body->prompt ?? ''));
+        $prompt = trim($this->textField($body, 'prompt'));
         if ($prompt === '' || mb_strlen($prompt) > 2000) {
             $this->failWith('prompt', ['요청 문장을 1~2000자로 넣어 주세요.']);
         }
