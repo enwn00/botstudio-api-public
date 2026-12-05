@@ -121,4 +121,17 @@ class FormRulesTest extends TestCase
         ], $form(['display' => 'popup', 'open' => 'later']));
         $this->assertSame([self::T.': 표시 방식은 「카드」 · 「전체 화면 시트」 중 하나여야 합니다'], $form(['display' => 1]));
     }
+
+    /** 단계 정의 검사 — 대화 실행 서비스 test/fixtures/form-steps-rules.json 과 같은 사례 파일. 「T」는 노드 이름, 「@DESC201」은 201자 안내 */
+    public function test_step_rules_match_the_runtime_cases(): void
+    {
+        $cases = json_decode((string) file_get_contents(__DIR__.'/form-steps-rules.json'), true);
+        $fill = fn (array $cfg): array => json_decode(str_replace('"@DESC201"', '"'.str_repeat('나', 201).'"', (string) json_encode(['fields' => $cases['fields'], ...$cfg], JSON_UNESCAPED_UNICODE)), true);
+        foreach ($cases['save'] as $c) {
+            $this->assertSame($c['errors'], FormRules::errors($fill($c['cfg']), 'T'), $c['name']);
+        }
+        foreach ($cases['publish'] as $c) {
+            $this->assertSame($c['errors'], FormRules::publishErrors($fill($c['cfg']), 'T'), $c['name']);
+        }
+    }
 }

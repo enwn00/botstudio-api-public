@@ -11,7 +11,7 @@ class FormRules
     public const LIMITS = [
         'fields' => 30, 'title' => 100, 'desc' => 500, 'label' => 40, 'hint' => 60, 'submitLabel' => 20, 'options' => 100, 'option' => 100, 'cfgBytes' => 60 * 1024,
         'value' => 500, 'values' => 50, 'valueBytes' => 16 * 1024, 'digits' => 30, 'address' => 200, 'tries' => 10, 'ttlMin' => 10, 'resendSec' => 300,
-        'checkInputs' => 20, 'checkMap' => 10, 'checkPath' => 100, 'checkText' => 200, 'checkTries' => 10, 'checkCalls' => 15,
+        'checkInputs' => 20, 'checkMap' => 10, 'checkPath' => 100, 'checkText' => 200, 'checkTries' => 10, 'checkCalls' => 15, 'steps' => 5, 'stepTitle' => 40, 'stepDesc' => 200,
         'sourceInputs' => 10, 'sourcePath' => 100, 'remoteCalls' => 30, 'remoteRows' => 100, 'remoteText' => 100, 'remoteTtlMs' => 600_000, 'emptyText' => 60,
     ];
 
@@ -24,6 +24,9 @@ class FormRules
 
     /** 시트가 열리는 방식 — form.ts FORM_OPENS 와 같다 */
     public const OPENS = ['button', 'auto'];
+
+    /** 단계 검증이 고쳐 넣을 수 있는 항목 종류 — form.ts STEP_ADJUST_TYPES 와 같다 */
+    private const STEP_ADJUST_TYPES = ['text', 'number'];
 
     private const KEY = '/^[a-z][a-z0-9_]{0,40}$/';
 
@@ -345,7 +348,8 @@ class FormRules
         if (count(array_filter($fields, fn (array $f): bool => $f['type'] === 'phone_verify')) > 1) {
             $out[] = "{$T}: 휴대폰 인증 항목은 하나만 둘 수 있습니다";
         }
-        array_push($out, ...self::checkErrors($c, $keys, $made, $T));
+        array_push($out, ...self::checkErrors($c['check'] ?? null, array_key_exists('check', $c), $keys, $made, $T));
+        array_push($out, ...self::stepErrors($c, $fields, $made, $T));
         if (strlen((string) json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) > $L['cfgBytes']) {
             $out[] = "{$T}: 입력 폼 설정이 ".($L['cfgBytes'] / 1024).'KB 를 넘습니다';
         }
@@ -356,19 +360,22 @@ class FormRules
     /**
      * 제출 시 검증의 저장 규칙 — form.ts checkErrors 와 같은 차례 · 문장. 도구가 있는지 · 필수 입력은 문제 탭(rules.ts)이 본다
      *
+     * 단계 검증도 같은 규칙이다 — $W 를 「{n}단계 검증」으로, $skipMap 은 받을 값이 폼 항목이면 겹침을 보지 않을 이름(stepErrors 가 따로 본다), $fieldIn 은 실패 문구를 보일 수 있는 항목
+     *
      * @param  list<string>  $keys  항목 저장 이름
-     * @param  list<string>  $made  항목이 만드는 이름 전부(파생 이름 포함)
+     * @param  list<string>  $made  항목이 만드는 이름 전부(파생 이름 포함) — 받을 변수 이름을 더해 돌려준다
+     * @param  list<string>  $skipMap
+     * @param  list<string>|null  $fieldIn
      * @return list<string>
      */
-    private static function checkErrors(array $c, array $keys, array $made, string $T): array
+    private static function checkErrors(mixed $r, bool $given, array $keys, array &$made, string $T, string $W = '제출 시 검증', array $skipMap = [], ?array $fieldIn = null): array
     {
         $L = self::LIMITS;
-        if (! array_key_exists('check', $c) || $c['check'] === null) {
+        if (! $given || $r === null) {
             return [];
         }
-        $r = $c['check'];
         if (! is_array($r) || ($r !== [] && array_is_list($r))) {
-            return ["{$T}: 제출 시 검증 설정의 모양이 맞지 않습니다"];
+            return ["{$T}: {$W} 설정의 모양이 맞지 않습니다"];
         }
         if (self::str($r['tool'] ?? '') === '') {
             return [];
@@ -386,43 +393,189 @@ class FormRules
         $field = self::str($r['field'] ?? '');
 
         if (count($inputs) > $L['checkInputs']) {
-            $out[] = "{$T}: 제출 시 검증의 입력은 {$L['checkInputs']}개까지입니다";
+            $out[] = "{$T}: {$W}의 입력은 {$L['checkInputs']}개까지입니다";
         }
         if (array_filter($inputs, fn (string $v): bool => preg_match(self::KEY, $v) !== 1) !== []) {
-            $out[] = "{$T}: 제출 시 검증의 입력에는 항목 · 변수 이름만 넣을 수 있습니다";
+            $out[] = "{$T}: {$W}의 입력에는 항목 · 변수 이름만 넣을 수 있습니다";
         }
         $paths = array_filter([$passPath, $messagePath, ...array_column($map, 'path')], fn (string $p): bool => $p !== '');
         if (array_filter($paths, fn (string $p): bool => mb_strlen($p) > $L['checkPath'] || preg_match(self::CHECK_PATH, $p) !== 1) !== []) {
-            $out[] = "{$T}: 제출 시 검증의 응답 경로는 점으로 이은 영문 · 숫자 · 밑줄 {$L['checkPath']}자까지입니다(예: result.code)";
+            $out[] = "{$T}: {$W}의 응답 경로는 점으로 이은 영문 · 숫자 · 밑줄 {$L['checkPath']}자까지입니다(예: result.code)";
         }
         if ($passPath !== '' && $passValue === '') {
-            $out[] = "{$T}: 제출 시 검증의 통과 값을 적어 주세요(경로를 비우면 2xx 응답이면 통과)";
+            $out[] = "{$T}: {$W}의 통과 값을 적어 주세요(경로를 비우면 2xx 응답이면 통과)";
         }
         if (mb_strlen($passValue) > $L['checkPath']) {
-            $out[] = "{$T}: 제출 시 검증의 통과 값은 {$L['checkPath']}자까지입니다";
+            $out[] = "{$T}: {$W}의 통과 값은 {$L['checkPath']}자까지입니다";
         }
         if (mb_strlen($failText) > $L['checkText']) {
-            $out[] = "{$T}: 제출 시 검증의 실패 문구는 {$L['checkText']}자까지입니다";
+            $out[] = "{$T}: {$W}의 실패 문구는 {$L['checkText']}자까지입니다";
         }
         if (count($map) > $L['checkMap']) {
-            $out[] = "{$T}: 제출 시 검증에서 받을 변수는 {$L['checkMap']}개까지입니다";
+            $out[] = "{$T}: {$W}에서 받을 변수는 {$L['checkMap']}개까지입니다";
         }
         foreach ($map as $m) {
             if ($m['path'] === '') {
-                $out[] = "{$T}: 제출 시 검증에서 받을 변수 「{$m['key']}」의 응답 경로가 비어 있습니다";
+                $out[] = "{$T}: {$W}에서 받을 변수 「{$m['key']}」의 응답 경로가 비어 있습니다";
             }
             if (preg_match(self::KEY, $m['key']) !== 1 || str_starts_with($m['key'], 'sys_')) {
-                $out[] = "{$T}: 제출 시 검증에서 받을 변수 이름 「{$m['key']}」은 영문 소문자로 시작하는 영문 소문자 · 숫자 · 밑줄이어야 합니다(sys_ 제외)";
+                $out[] = "{$T}: {$W}에서 받을 변수 이름 「{$m['key']}」은 영문 소문자로 시작하는 영문 소문자 · 숫자 · 밑줄이어야 합니다(sys_ 제외)";
+            } elseif (in_array($m['key'], $skipMap, true)) {
+                continue;
             } elseif (in_array($m['key'], $made, true)) {
                 $out[] = "{$T}의 저장 이름 「{$m['key']}」가 겹칩니다";
             }
             $made[] = $m['key'];
         }
         if (array_key_exists('maxTries', $r) && $r['maxTries'] !== $maxTries) {
-            $out[] = "{$T}: 제출 시 검증의 실패 횟수는 1~{$L['checkTries']}번입니다";
+            $out[] = "{$T}: {$W}의 실패 횟수는 1~{$L['checkTries']}번입니다";
         }
-        if ($field !== '' && ! in_array($field, $keys, true)) {
-            $out[] = "{$T}: 제출 시 검증의 실패 문구를 보일 항목 「{$field}」이 이 폼에 없습니다";
+        if ($field !== '' && ! in_array($field, $fieldIn ?? $keys, true)) {
+            $out[] = "{$T}: {$W}의 실패 문구를 보일 항목 「{$field}」이 이 폼에 없습니다";
+        }
+
+        return $out;
+    }
+
+    /**
+     * 단계 목록 — 객체인 줄만 5개까지(form.ts readSteps 와 같다)
+     *
+     * @return list<array{title: string, desc: string, keys: list<string>, check: mixed, hasCheck: bool}>
+     */
+    private static function steps(array $c): array
+    {
+        if (($c['display'] ?? null) !== 'sheet' || ! is_array($c['steps'] ?? null)) {
+            return [];
+        }
+        $rows = array_values(array_filter($c['steps'], fn (mixed $x): bool => is_array($x) && ($x === [] || ! array_is_list($x))));
+
+        return array_map(fn (array $o): array => [
+            'title' => self::str($o['title'] ?? ''),
+            'desc' => self::str($o['desc'] ?? ''),
+            'keys' => array_values(array_filter(array_map(fn (mixed $k): string => self::str($k), is_array($o['keys'] ?? null) ? array_values($o['keys']) : []), fn (string $k): bool => $k !== '')),
+            'check' => $o['check'] ?? null,
+            'hasCheck' => array_key_exists('check', $o),
+        ], array_slice($rows, 0, self::LIMITS['steps']));
+    }
+
+    /**
+     * 항목 저장 이름 → 단계 번호(0부터). 어느 단계에도 없는 항목은 마지막 단계 — form.ts stepOfKeys 와 같다
+     *
+     * @param  list<array<string, mixed>>  $steps
+     * @param  list<array<string, mixed>>  $fields
+     * @return array<string, int>
+     */
+    private static function stepOf(array $steps, array $fields): array
+    {
+        $at = [];
+        if ($steps === []) {
+            return $at;
+        }
+        foreach ($steps as $i => $st) {
+            foreach ($st['keys'] as $k) {
+                $at[$k] ??= $i;
+            }
+        }
+        foreach ($fields as $f) {
+            $at[$f['key']] ??= count($steps) - 1;
+        }
+
+        return $at;
+    }
+
+    /**
+     * 단계 정의의 저장 규칙 — form.ts stepErrors 와 같은 차례 · 문장
+     *
+     * @param  list<array<string, mixed>>  $fields
+     * @param  list<string>  $made
+     * @return list<string>
+     */
+    private static function stepErrors(array $c, array $fields, array &$made, string $T): array
+    {
+        $L = self::LIMITS;
+        $out = [];
+        if (! array_key_exists('steps', $c) || $c['steps'] === null) {
+            return $out;
+        }
+        $raw = $c['steps'];
+        $isObj = fn (mixed $x): bool => is_array($x) && ($x === [] || ! array_is_list($x));
+        if (! is_array($raw) || ($raw !== [] && ! array_is_list($raw)) || array_filter($raw, fn (mixed $x): bool => ! $isObj($x)) !== []) {
+            return ["{$T}: 단계 목록의 모양이 맞지 않습니다"];
+        }
+        if ($raw === []) {
+            return $out;
+        }
+        if (($c['display'] ?? null) !== 'sheet') {
+            return ["{$T}: 단계는 전체 화면 시트에서만 쓸 수 있습니다"];
+        }
+        if (count($raw) > $L['steps']) {
+            $out[] = "{$T}: 단계는 {$L['steps']}개까지입니다";
+        }
+        $steps = self::steps($c);
+        $keys = array_column($fields, 'key');
+        foreach ($steps as $i => $st) {
+            $n = $i + 1;
+            if (mb_strlen($st['title']) > $L['stepTitle']) {
+                $out[] = "{$T}: {$n}단계 제목은 {$L['stepTitle']}자까지입니다";
+            }
+            if (mb_strlen($st['desc']) > $L['stepDesc']) {
+                $out[] = "{$T}: {$n}단계 안내는 {$L['stepDesc']}자까지입니다";
+            }
+            foreach ($st['keys'] as $k) {
+                if (! in_array($k, $keys, true)) {
+                    $out[] = "{$T}: {$n}단계의 항목 「{$k}」가 이 폼에 없습니다";
+                }
+            }
+            $at = array_values(array_map(fn (string $k): int|false => array_search($k, $keys, true), array_filter($st['keys'], fn (string $k): bool => in_array($k, $keys, true))));
+            foreach ($at as $j => $x) {
+                if ($j > 0 && $x <= $at[$j - 1]) {
+                    $out[] = "{$T}: {$n}단계의 항목 차례가 폼 항목 차례와 다릅니다";
+                    break;
+                }
+            }
+        }
+        foreach ($fields as $f) {
+            if (count(array_filter($steps, fn (array $st): bool => in_array($f['key'], $st['keys'], true))) > 1) {
+                $out[] = "{$T} 「{$f['label']}」이 두 단계에 들어 있습니다";
+            }
+        }
+        $stepOf = self::stepOf($steps, $fields);
+        foreach ($fields as $f) {
+            $mine = $stepOf[$f['key']];
+            if ($f['parent'] !== '' && isset($stepOf[$f['parent']]) && $stepOf[$f['parent']] > $mine) {
+                $out[] = "{$T} 「{$f['label']}」의 상위 항목은 같거나 앞 단계여야 합니다";
+            }
+            $target = $f['visible']['target'] ?? null;
+            if (is_string($target) && isset($stepOf[$target]) && $stepOf[$target] > $mine) {
+                $out[] = "{$T} 「{$f['label']}」의 보이는 조건은 같거나 앞 단계 항목만 쓸 수 있습니다";
+            }
+        }
+        foreach ($steps as $i => $st) {
+            $n = $i + 1;
+            $W = "{$n}단계 검증";
+            $mineKeys = array_values(array_filter($keys, fn (string $k): bool => ($stepOf[$k] ?? -1) === $i));
+            array_push($out, ...self::checkErrors($st['check'], $st['hasCheck'], $keys, $made, $T, $W, $keys, $mineKeys));
+            $r = $st['check'];
+            if (! is_array($r) || ($r !== [] && array_is_list($r)) || self::str($r['tool'] ?? '') === '') {
+                continue;
+            }
+            $inputs = is_array($r['inputs'] ?? null) && ($r['inputs'] === [] || ! array_is_list($r['inputs'])) ? $r['inputs'] : [];
+            foreach ($inputs as $input => $v) {
+                $v = self::str($v);
+                if ($v !== '' && isset($stepOf[$v]) && $stepOf[$v] > $i) {
+                    $out[] = "{$T}: {$W}의 입력 「{$input}」에는 같거나 앞 단계 항목만 넣을 수 있습니다";
+                }
+            }
+            foreach (is_array($r['map'] ?? null) ? array_values($r['map']) : [] as $m) {
+                $key = self::str(is_array($m) ? ($m['key'] ?? '') : '');
+                $fi = array_search($key, $keys, true);
+                if ($fi === false) {
+                    continue;
+                }
+                if ($stepOf[$key] > $i || ! in_array($fields[$fi]['type'], self::STEP_ADJUST_TYPES, true)) {
+                    $out[] = "{$T}: {$W}이 받을 값 「{$key}」은 같거나 앞 단계의 글자 · 숫자 항목이어야 합니다";
+                }
+            }
         }
 
         return $out;
@@ -443,6 +596,24 @@ class FormRules
         foreach ($fields as $f) {
             if (in_array($f['type'], self::PICK_TYPES, true) && $f['source'] === null && $f['choices'] === []) {
                 $out[] = "{$title} 「{$f['label']}」에 보기가 없습니다";
+            }
+        }
+        $steps = self::steps(self::cfg($cfg));
+        $keys = array_column($fields, 'key');
+        foreach ($steps as $i => $st) {
+            $n = $i + 1;
+            if (trim($st['title']) === '') {
+                $out[] = "{$title}: {$n}단계 제목을 적어 주세요";
+            }
+            if (array_intersect($st['keys'], $keys) === []) {
+                $out[] = "{$title}: {$n}단계에 입력 항목이 없습니다";
+            }
+        }
+        if ($steps !== []) {
+            foreach ($fields as $f) {
+                if (array_filter($steps, fn (array $st): bool => in_array($f['key'], $st['keys'], true)) === []) {
+                    $out[] = "{$title} 「{$f['label']}」의 단계를 골라 주세요";
+                }
             }
         }
 
