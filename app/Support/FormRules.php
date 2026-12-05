@@ -19,6 +19,12 @@ class FormRules
 
     private const PICK_TYPES = ['radio', 'select'];
 
+    /** 폼 표시 방식 — form.ts FORM_DISPLAYS 와 같다 */
+    public const DISPLAYS = ['card', 'sheet'];
+
+    /** 시트가 열리는 방식 — form.ts FORM_OPENS 와 같다 */
+    public const OPENS = ['button', 'auto'];
+
     private const KEY = '/^[a-z][a-z0-9_]{0,40}$/';
 
     private const MASK_TYPES = ['name', 'phone', 'birth', 'email', 'address', 'card', 'account', 'bizno'];
@@ -229,6 +235,12 @@ class FormRules
         }
         if (mb_strlen(self::str($c['submitLabel'] ?? '')) > $L['submitLabel']) {
             $out[] = "{$T}: 확인 버튼 문구는 {$L['submitLabel']}자까지입니다";
+        }
+        if (array_key_exists('display', $c) && ! in_array($c['display'], self::DISPLAYS, true)) {
+            $out[] = "{$T}: 표시 방식은 「카드」 · 「전체 화면 시트」 중 하나여야 합니다";
+        }
+        if (array_key_exists('open', $c) && ! in_array($c['open'], self::OPENS, true)) {
+            $out[] = "{$T}: 열리는 방식은 「버튼을 누르면」 · 「바로」 중 하나여야 합니다";
         }
         if (count($fields) > $L['fields']) {
             $out[] = "{$T}: 입력 항목은 {$L['fields']}개까지입니다";
