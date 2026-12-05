@@ -4397,7 +4397,13 @@
                       "list": "branches",
                       "value": "code",
                       "label": "name",
-                      "emptyText": "이 지역에는 아직 지점이 없어요. 다른 지역을 골라 주세요."
+                      "emptyText": "이 지역에는 아직 지점이 없어요. 다른 지역을 골라 주세요.",
+                      "keep": [
+                        {
+                          "path": "tel",
+                          "key": "coupon_branch_tel"
+                        }
+                      ]
                     }
                   }
                 ],
@@ -4434,7 +4440,7 @@
               "type": "message",
               "title": "등록 안내",
               "cfg": {
-                "text": "「{coupon_name}」 쿠폰을 {coupon_branch_label}에 등록했어요. {coupon_until}까지 쓸 수 있어요."
+                "text": "「{coupon_name}」 쿠폰을 {coupon_branch_label}에 등록했어요. {coupon_until}까지 쓸 수 있어요. 지점 문의는 {coupon_branch_tel}로 해 주세요."
               },
               "x": 580,
               "y": 40
@@ -4564,7 +4570,13 @@
                         "list": "branches",
                         "value": "code",
                         "label": "name",
-                        "emptyText": "이 지역에는 아직 지점이 없어요. 다른 지역을 골라 주세요."
+                        "emptyText": "이 지역에는 아직 지점이 없어요. 다른 지역을 골라 주세요.",
+                        "keep": [
+                          {
+                            "path": "tel",
+                            "key": "coupon_branch_tel"
+                          }
+                        ]
                       }
                     }
                   ],
@@ -4601,7 +4613,7 @@
                 "type": "message",
                 "title": "등록 안내",
                 "cfg": {
-                  "text": "「{coupon_name}」 쿠폰을 {coupon_branch_label}에 등록했어요. {coupon_until}까지 쓸 수 있어요."
+                  "text": "「{coupon_name}」 쿠폰을 {coupon_branch_label}에 등록했어요. {coupon_until}까지 쓸 수 있어요. 지점 문의는 {coupon_branch_tel}로 해 주세요."
                 },
                 "x": 580,
                 "y": 40
