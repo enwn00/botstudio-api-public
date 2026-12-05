@@ -13,6 +13,7 @@ class FormRules
         'value' => 500, 'values' => 50, 'valueBytes' => 16 * 1024, 'digits' => 30, 'address' => 200, 'tries' => 10, 'ttlMin' => 10, 'resendSec' => 300,
         'checkInputs' => 20, 'checkMap' => 10, 'checkPath' => 100, 'checkText' => 200, 'checkTries' => 10, 'checkCalls' => 15, 'steps' => 5, 'stepTitle' => 40, 'stepDesc' => 200,
         'sourceInputs' => 10, 'sourcePath' => 100, 'remoteCalls' => 30, 'remoteRows' => 100, 'remoteText' => 100, 'remoteTtlMs' => 600_000, 'emptyText' => 60,
+        'keep' => 10, 'keepValue' => 500, 'remoteDates' => 366, 'addressQuery' => 60, 'addressRows' => 20,
     ];
 
     public const TYPES = ['radio', 'select', 'text', 'number', 'date', 'time', 'phone_verify', 'bizno', 'consent', 'address'];
@@ -27,6 +28,12 @@ class FormRules
 
     /** 단계 검증이 고쳐 넣을 수 있는 항목 종류 — form.ts STEP_ADJUST_TYPES 와 같다 */
     private const STEP_ADJUST_TYPES = ['text', 'number'];
+
+    /** API 로 고를 값을 불러올 수 있는 항목 — form.ts SOURCE_TYPES 와 같다 */
+    private const SOURCE_TYPES = ['radio', 'select', 'date'];
+
+    /** API 날짜의 받은 값 형식 — form.ts DATE_FORMATS 와 같다 */
+    private const DATE_FORMATS = ['YYYY-MM-DD', 'YYYYMMDD', 'YYYY.MM.DD', 'YYYY/MM/DD'];
 
     private const KEY = '/^[a-z][a-z0-9_]{0,40}$/';
 
@@ -96,13 +103,66 @@ class FormRules
                 'resendSec' => self::int($vf['resendSec'] ?? null, 0, $L['resendSec'], self::VERIFY_DEFAULTS['resendSec']),
             ],
             'source' => $source,
+            'search' => self::search($f['search'] ?? null),
         ];
+    }
+
+    /**
+     * 주소 찾기 설정을 form.ts readSearch 와 같은 모양으로 — 객체가 아니면 없음(도구를 비워도 있음)
+     *
+     * @return array{tool: string, input: string, list: string, road: string, zip: string, sub: string, ok: array{path: string, value: string}|null}|null
+     */
+    private static function search(mixed $v): ?array
+    {
+        if (! is_array($v) || ($v !== [] && array_is_list($v))) {
+            return null;
+        }
+
+        return [
+            'tool' => self::str($v['tool'] ?? ''), 'input' => self::str($v['input'] ?? ''), 'list' => self::str($v['list'] ?? ''),
+            'road' => self::str($v['road'] ?? ''), 'zip' => self::str($v['zip'] ?? ''), 'sub' => self::str($v['sub'] ?? ''),
+            'ok' => self::ok($v['ok'] ?? null),
+        ];
+    }
+
+    /**
+     * 주소 찾기의 저장 규칙 — form.ts searchErrors 와 같은 차례 · 문장
+     *
+     * @return list<string>
+     */
+    private static function searchErrors(array $f, string $T): array
+    {
+        $L = self::LIMITS;
+        $k = $f['search'];
+        $label = $f['label'];
+        $out = [];
+        if ($f['type'] !== 'address') {
+            $out[] = "{$T} 「{$label}」은 주소 항목만 주소 찾기를 쓸 수 있습니다";
+        }
+        if ($k['tool'] === '') {
+            $out[] = "{$T} 「{$label}」의 주소 찾기 도구를 골라 주세요";
+        }
+        if ($k['input'] === '' || mb_strlen($k['input']) > $L['sourcePath']) {
+            $out[] = "{$T} 「{$label}」의 주소 찾기 검색어를 넣을 도구 입력을 골라 주세요";
+        }
+        $bad = fn (string $p): bool => $p !== '' && (mb_strlen($p) > $L['sourcePath'] || preg_match(self::CHECK_PATH, $p) !== 1);
+        if ($k['road'] === '' || array_filter([$k['list'], $k['road'], $k['zip'], $k['sub'], $k['ok']['path'] ?? ''], $bad) !== []) {
+            $out[] = "{$T} 「{$label}」의 주소 찾기 응답 경로는 점으로 이은 영문 · 숫자 · 밑줄 {$L['sourcePath']}자까지입니다(예: results.road)";
+        }
+        if ($k['ok'] !== null && $k['ok']['value'] === '') {
+            $out[] = "{$T} 「{$label}」의 주소 찾기 성공 조건 값을 적어 주세요(경로를 비우면 2xx 이고 목록이 배열이면 성공)";
+        }
+        if ($k['ok'] !== null && mb_strlen($k['ok']['value']) > $L['sourcePath']) {
+            $out[] = "{$T} 「{$label}」의 주소 찾기 성공 조건 값은 {$L['sourcePath']}자까지입니다";
+        }
+
+        return $out;
     }
 
     /**
      * 선택지를 API 로 불러오는 설정을 form.ts readSource 와 같은 모양으로 — 객체가 아니면 없음(도구를 비워도 있음)
      *
-     * @return array{tool: string, inputs: array<string, string>, list: string, value: string, label: string, emptyText: string}|null
+     * @return array{tool: string, inputs: array<string, string>, list: string, value: string, label: string, emptyText: string, ok: array{path: string, value: string}|null, keep: list<array{path: string, key: string}>, dateFormat: string}|null
      */
     private static function source(mixed $v): ?array
     {
@@ -115,7 +175,38 @@ class FormRules
             'tool' => self::str($v['tool'] ?? ''),
             'inputs' => array_filter(array_map(fn (mixed $x): string => self::str($x), $inputs), fn (string $x): bool => $x !== ''),
             'list' => self::str($v['list'] ?? ''), 'value' => self::str($v['value'] ?? ''), 'label' => self::str($v['label'] ?? ''), 'emptyText' => self::str($v['emptyText'] ?? ''),
+            'ok' => self::ok($v['ok'] ?? null),
+            'keep' => array_map(fn (mixed $m): array => [
+                'path' => self::str(is_array($m) ? ($m['path'] ?? '') : ''), 'key' => self::str(is_array($m) ? ($m['key'] ?? '') : ''),
+            ], is_array($v['keep'] ?? null) && array_is_list($v['keep']) ? $v['keep'] : []),
+            'dateFormat' => self::str($v['dateFormat'] ?? ''),
         ];
+    }
+
+    /**
+     * 성공 조건 — 경로 · 값이 둘 다 비면 없음(form.ts readOk 와 같다)
+     *
+     * @return array{path: string, value: string}|null
+     */
+    private static function ok(mixed $v): ?array
+    {
+        $o = is_array($v) && ($v === [] || ! array_is_list($v)) ? $v : [];
+        $path = self::str($o['path'] ?? '');
+        $value = self::str($o['value'] ?? '');
+
+        return $path !== '' || $value !== '' ? ['path' => $path, 'value' => $value] : null;
+    }
+
+    /**
+     * 선택지 API 의 「함께 저장할 값」 이름 중 이름 규칙에 맞는 것 — 겹침 검사에 넣는다(form.ts 와 같다)
+     *
+     * @return list<string>
+     */
+    private static function keepKeys(array $f): array
+    {
+        $keep = $f['source']['keep'] ?? [];
+
+        return array_values(array_filter(array_column($keep, 'key'), fn (string $k): bool => preg_match(self::KEY, $k) === 1 && ! str_starts_with($k, 'sys_')));
     }
 
     /**
@@ -132,8 +223,8 @@ class FormRules
         $out = [];
         $keys = array_column($fields, 'key');
         $at = fn (string $v): int|false => array_search($v, $keys, true);
-        if (! in_array($f['type'], self::PICK_TYPES, true)) {
-            $out[] = "{$T} 「{$label}」은 선택 항목만 보기를 API 로 불러올 수 있습니다";
+        if (! in_array($f['type'], self::SOURCE_TYPES, true)) {
+            $out[] = "{$T} 「{$label}」은 선택 · 날짜 항목만 API 로 불러올 수 있습니다";
         }
         if ($k['tool'] === '') {
             $out[] = "{$T} 「{$label}」의 API 도구를 골라 주세요";
@@ -162,11 +253,32 @@ class FormRules
             $out[] = "{$T} 「{$label}」은 상위 항목 「{$fields[$pi]['label']}」을 API 입력에 넣어야 합니다";
         }
         $bad = fn (string $p): bool => $p !== '' && (mb_strlen($p) > $L['sourcePath'] || preg_match(self::CHECK_PATH, $p) !== 1);
-        if ($k['value'] === '' || $bad($k['list']) || $bad($k['value']) || $bad($k['label'])) {
+        $paths = [$k['list'], $k['value'], $k['label'], $k['ok']['path'] ?? '', ...array_column($k['keep'], 'path')];
+        if ($k['value'] === '' || array_filter($paths, $bad) !== []) {
             $out[] = "{$T} 「{$label}」의 응답 경로는 점으로 이은 영문 · 숫자 · 밑줄 {$L['sourcePath']}자까지입니다(예: data.items)";
         }
         if (mb_strlen($k['emptyText']) > $L['emptyText']) {
             $out[] = "{$T} 「{$label}」의 0건 문구는 {$L['emptyText']}자까지입니다";
+        }
+        if ($k['ok'] !== null && $k['ok']['value'] === '') {
+            $out[] = "{$T} 「{$label}」의 성공 조건 값을 적어 주세요(경로를 비우면 2xx 이고 목록이 배열이면 성공)";
+        }
+        if ($k['ok'] !== null && mb_strlen($k['ok']['value']) > $L['sourcePath']) {
+            $out[] = "{$T} 「{$label}」의 성공 조건 값은 {$L['sourcePath']}자까지입니다";
+        }
+        if (count($k['keep']) > $L['keep']) {
+            $out[] = "{$T} 「{$label}」에서 함께 저장할 값은 {$L['keep']}개까지입니다";
+        }
+        foreach ($k['keep'] as $x) {
+            if ($x['path'] === '') {
+                $out[] = "{$T} 「{$label}」에서 함께 저장할 값 「{$x['key']}」의 경로가 비어 있습니다";
+            }
+            if (preg_match(self::KEY, $x['key']) !== 1 || str_starts_with($x['key'], 'sys_')) {
+                $out[] = "{$T} 「{$label}」에서 함께 저장할 이름 「{$x['key']}」은 영문 소문자로 시작하는 영문 소문자 · 숫자 · 밑줄이어야 합니다(sys_ 제외)";
+            }
+        }
+        if ($f['type'] === 'date' && $k['dateFormat'] !== '' && ! in_array($k['dateFormat'], self::DATE_FORMATS, true)) {
+            $out[] = "{$T} 「{$label}」의 날짜 형식은 ".implode(' · ', self::DATE_FORMATS).' 중 하나여야 합니다';
         }
 
         return $out;
@@ -258,7 +370,7 @@ class FormRules
             } elseif (str_starts_with($f['key'], 'sys_')) {
                 $out[] = "{$T} 「{$label}」의 저장 이름은 sys_ 로 시작할 수 없습니다(시스템 변수)";
             }
-            foreach ([$f['key'], ...self::derivedKeys($f)] as $k) {
+            foreach ([$f['key'], ...self::derivedKeys($f), ...self::keepKeys($f)] as $k) {
                 if (in_array($k, $made, true)) {
                     $out[] = "{$T}의 저장 이름 「{$k}」가 겹칩니다";
                 }
@@ -308,6 +420,9 @@ class FormRules
             }
             if ($f['source'] !== null) {
                 array_push($out, ...self::sourceErrors($f, $i, $fields, $T));
+            }
+            if ($f['search'] !== null) {
+                array_push($out, ...self::searchErrors($f, $T));
             }
             if (array_key_exists('columns', $r) && $f['columns'] === 0) {
                 $out[] = "{$T} 「{$label}」의 버튼 배치는 한 줄에 1~4개입니다";

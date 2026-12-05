@@ -167,6 +167,45 @@ class PreviewApiTest extends TestCase
             && $request['field']['source']['tool'] === 'sample_branches' && $request['inputs'] === ['지역' => 'SEOUL'] && ! isset($request['fetch']) && isset($request['snapshot']));
     }
 
+    public function test_options_trial_passes_the_new_source_fields_and_the_response_view_through(): void
+    {
+        $this->runtimeAnswers(['state' => 'error', 'count' => 0, 'choices' => [], 'why' => '200 · 성공 조건 불일치(result.code = 3)', 'status' => 200, 'body' => ['result' => ['code' => 3]], 'bodyCut' => true]);
+        $flow = Flow::factory()->create();
+        $field = ['key' => 'branch', 'type' => 'select', 'source' => ['tool' => 'sample_branches', 'inputs' => [], 'list' => 'branches', 'value' => 'code', 'label' => 'name',
+            'ok' => ['path' => 'result.code', 'value' => '0'], 'keep' => [['path' => 'tel', 'key' => 'branch_tel']]]];
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/options", ['field' => $field])
+            ->assertOk()->assertJsonPath('data.status', 200)->assertJsonPath('data.body.result.code', 3)->assertJsonPath('data.bodyCut', true);
+        Http::assertSent(fn (Request $request): bool => $request['field']['source']['ok'] === ['path' => 'result.code', 'value' => '0']
+            && $request['field']['source']['keep'] === [['path' => 'tel', 'key' => 'branch_tel']]);
+    }
+
+    public function test_address_trial_sends_the_field_and_trimmed_query_with_saved_settings(): void
+    {
+        $this->runtimeAnswers(['state' => 'ok', 'count' => 1, 'rows' => [['road' => '서울 가람구 누리로 12', 'zip' => '00101', 'sub' => '']], 'status' => 200, 'body' => ['results' => []]]);
+        $flow = Flow::factory()->create();
+        $field = ['key' => 'home', 'type' => 'address', 'search' => ['tool' => 'sample_address', 'input' => '검색어', 'list' => 'results', 'road' => 'road', 'zip' => 'zip', 'sub' => 'jibun']];
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/address", ['field' => $field, 'query' => '  누리  '])
+            ->assertOk()->assertJsonPath('data.rows.0.zip', '00101')->assertJsonPath('data.status', 200);
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/preview/address'
+            && $request['field']['search']['tool'] === 'sample_address' && $request['query'] === '누리' && ! isset($request['fetch']) && isset($request['snapshot']));
+    }
+
+    public function test_address_trial_needs_a_search_tool_and_a_query_of_two_to_sixty_letters(): void
+    {
+        $this->runtimeAnswers([]);
+        $flow = Flow::factory()->create();
+        $field = ['key' => 'home', 'type' => 'address', 'search' => ['tool' => 'sample_address', 'input' => '검색어', 'road' => 'road']];
+        $url = "/api/v1/bots/{$flow->bot_id}/preview/address";
+
+        $this->postJson($url, ['field' => ['key' => 'home', 'type' => 'address'], 'query' => '누리'])->assertUnprocessable()->assertJsonValidationErrors('field');
+        $this->postJson($url, ['field' => $field, 'query' => ' 누 '])->assertUnprocessable()->assertJsonValidationErrors('query');
+        $this->postJson($url, ['field' => $field, 'query' => str_repeat('가', 61)])->assertUnprocessable()->assertJsonValidationErrors('query');
+        $this->postJson($url, ['field' => $field, 'query' => ['누리']])->assertUnprocessable()->assertJsonValidationErrors('query');
+        Http::assertNothingSent();
+    }
+
     public function test_options_trial_needs_a_field_with_a_tool(): void
     {
         $this->runtimeAnswers([]);
