@@ -86,6 +86,11 @@ class ReadOnlyDemoTest extends TestCase
         $field = ['key' => 'region', 'type' => 'select', 'source' => ['tool' => 'sample_regions', 'list' => 'regions', 'value' => 'code']];
         $this->assertNotSame(403, $this->postJson("{$base}/options", ['field' => $field])->status());
         Http::assertSent(fn ($request): bool => $request->url() === 'http://runtime.test/internal/preview/options' && $request['fetch'] === false);
+
+        // 주소 찾기 시험 호출도 같다
+        $home = ['key' => 'home', 'type' => 'address', 'search' => ['tool' => 'sample_address', 'input' => '검색어', 'list' => 'results', 'road' => 'road']];
+        $this->assertNotSame(403, $this->postJson("{$base}/address", ['field' => $home, 'query' => '누리'])->status());
+        Http::assertSent(fn ($request): bool => $request->url() === 'http://runtime.test/internal/preview/address' && $request['fetch'] === false);
     }
 
     public function test_read_only_demo_limits_requests_per_visitor(): void
