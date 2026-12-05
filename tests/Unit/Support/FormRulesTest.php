@@ -104,6 +104,33 @@ class FormRulesTest extends TestCase
         $this->assertContains('「폼」의 저장 이름 「region_label」가 겹칩니다', $errors([$region, $this->field(['key' => 'region_label'])]), '{key}_label 은 늘 만든다');
     }
 
+    public function test_success_condition_and_keep_rules_match_the_runtime_sentences(): void
+    {
+        $region = $this->field(['key' => 'region', 'label' => '지역', 'type' => 'select', 'source' => ['tool' => 'sample_regions', 'inputs' => [], 'list' => 'regions', 'value' => 'code', 'label' => 'name']]);
+        $with = fn (array $patch): array => [[...$region, 'source' => [...$region['source'], ...$patch]]];
+        $errors = fn (array $fields, ?array $check = null): array => FormRules::errors(['fields' => $fields, ...($check ? ['check' => $check] : [])], '「폼」');
+        $path = '「폼」 「지역」의 응답 경로는 점으로 이은 영문 · 숫자 · 밑줄 100자까지입니다(예: data.items)';
+        $dup = fn (string $k): string => "「폼」의 저장 이름 「{$k}」가 겹칩니다";
+
+        $this->assertSame([], $errors($with(['ok' => ['path' => 'result.code', 'value' => '0'], 'keep' => [['path' => 'tel', 'key' => 'region_tel']]])));
+        $this->assertSame([], $errors($with(['ok' => ['path' => '', 'value' => ''], 'keep' => []])), '비운 성공 조건 · 빈 목록은 옛 설정과 같다');
+        $this->assertContains('「폼」 「지역」의 성공 조건 값을 적어 주세요(경로를 비우면 2xx 이고 목록이 배열이면 성공)', $errors($with(['ok' => ['path' => 'result.code', 'value' => '']])));
+        $this->assertContains('「폼」 「지역」의 성공 조건 값은 100자까지입니다', $errors($with(['ok' => ['path' => 'a', 'value' => str_repeat('x', 101)]])));
+        $this->assertContains($path, $errors($with(['ok' => ['path' => 'a b', 'value' => '1']])));
+        $this->assertContains($path, $errors($with(['keep' => [['path' => 'a..b', 'key' => 'k']]])));
+        $eleven = array_map(fn (int $i): array => ['path' => 'a', 'key' => "k{$i}"], range(0, 10));
+        $this->assertContains('「폼」 「지역」에서 함께 저장할 값은 10개까지입니다', $errors($with(['keep' => $eleven])));
+        $this->assertContains('「폼」 「지역」에서 함께 저장할 값 「tel」의 경로가 비어 있습니다', $errors($with(['keep' => [['path' => '', 'key' => 'tel']]])));
+        foreach (['Tel', 'sys_tel', ''] as $key) {
+            $this->assertContains("「폼」 「지역」에서 함께 저장할 이름 「{$key}」은 영문 소문자로 시작하는 영문 소문자 · 숫자 · 밑줄이어야 합니다(sys_ 제외)", $errors($with(['keep' => [['path' => 'a', 'key' => $key]]])), $key);
+        }
+        $this->assertContains($dup('code'), $errors([$this->field(['key' => 'code', 'label' => '쿠폰 번호']), ...$with(['keep' => [['path' => 'a', 'key' => 'code']]])]));
+        $this->assertContains($dup('region_label'), $errors($with(['keep' => [['path' => 'a', 'key' => 'region_label']]])));
+        $this->assertContains($dup('tel'), $errors($with(['keep' => [['path' => 'a', 'key' => 'tel'], ['path' => 'b', 'key' => 'tel']]])));
+        $this->assertContains($dup('region_label2'), $errors([...$with(['keep' => [['path' => 'a', 'key' => 'region_label2']]]), $this->field(['key' => 'region_label2'])]));
+        $this->assertContains($dup('tel'), $errors($with(['keep' => [['path' => 'a', 'key' => 'tel']]]), ['tool' => 'sample_coupon', 'inputs' => [], 'pass' => ['path' => '', 'value' => ''], 'map' => [['path' => 'x', 'key' => 'tel']]]));
+    }
+
     public function test_publish_rules(): void
     {
         $this->assertSame([self::T.'에 입력 항목이 없습니다'], FormRules::publishErrors(['fields' => []], self::T));
