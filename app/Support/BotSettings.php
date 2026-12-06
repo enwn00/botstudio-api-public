@@ -13,6 +13,18 @@ class BotSettings
 
     public const MENU_ICONS = ['calendar', 'info', 'receipt', 'price', 'headset', 'clock', 'user', 'help'];
 
+    /** 첫 화면 안내 카드의 글자 수 상한 — 제목 · 세 줄(대화 흐름 · 문서 질문 · 하던 입력으로 돌아오기) */
+    public const GUIDE_LIMITS = ['title' => 30, 'flow' => 60, 'ask' => 60, 'resume' => 60];
+
+    /** 첫 화면 안내 카드 기본 문구 — 챗봇 화면(chat firstrun.ts GUIDE_DEFAULTS)과 같다 */
+    public const GUIDE_DEFAULTS = [
+        'use' => true,
+        'title' => '처음이라면 이렇게 해 보세요',
+        'flow' => '단계별로 물어보며 신청까지 도와드려요.',
+        'ask' => '등록된 안내 문서에서 찾아 근거와 함께 답해요.',
+        'resume' => '입력 중에 궁금한 걸 물어보면, 답한 뒤 하던 입력으로 돌아와요.',
+    ];
+
     /**
      * @return array{skin: array<string, mixed>, intro: array<string, mixed>}
      */
@@ -43,6 +55,7 @@ class BotSettings
                 'highlight' => $botName,
                 'sub' => "궁금한 점을 편하게 물어보세요.\n제가 도와드릴게요.",
                 'menus' => [],
+                'guide' => self::GUIDE_DEFAULTS,
             ],
         ];
     }
@@ -56,9 +69,14 @@ class BotSettings
         $base = self::defaults($botName);
         $saved ??= [];
 
+        $intro = array_merge($base['intro'], is_array($saved['intro'] ?? null) ? $saved['intro'] : []);
+        // 안내 카드는 한 겹 더 합친다 — 일부 칸만 저장해도 나머지는 기본 문구
+        $guide = is_array($saved['intro']['guide'] ?? null) ? array_intersect_key($saved['intro']['guide'], self::GUIDE_DEFAULTS) : [];
+        $intro['guide'] = array_map(fn (mixed $v): mixed => is_string($v) ? trim($v) : $v, array_merge(self::GUIDE_DEFAULTS, $guide));
+
         return [
             'skin' => array_merge($base['skin'], is_array($saved['skin'] ?? null) ? $saved['skin'] : []),
-            'intro' => array_merge($base['intro'], is_array($saved['intro'] ?? null) ? $saved['intro'] : []),
+            'intro' => $intro,
             'tools' => self::normalizeTools(is_array($saved['tools'] ?? null) ? $saved['tools'] : []),
         ];
     }
@@ -99,8 +117,41 @@ class BotSettings
             }
         }
 
+        if (array_key_exists('guide', $intro)) {
+            $errors = [...$errors, ...self::guideErrors($intro['guide'])];
+        }
+
         if (array_key_exists('tools', $settings)) {
             $errors = [...$errors, ...self::toolErrors($settings['tools'])];
+        }
+
+        return $errors;
+    }
+
+    /**
+     * 첫 화면 안내 카드 — use 는 참 · 거짓, 나머지는 글자(비우면 화면에서 그 줄을 숨김)
+     *
+     * @return list<string>
+     */
+    public static function guideErrors(mixed $guide): array
+    {
+        if (! is_array($guide) || ($guide !== [] && array_is_list($guide))) {
+            return ['안내 카드 설정의 모양이 맞지 않습니다.'];
+        }
+        $errors = [];
+        if (array_key_exists('use', $guide) && ! is_bool($guide['use'])) {
+            $errors[] = '안내 카드 사용 여부는 켜기 · 끄기로 넣어 주세요.';
+        }
+        $names = ['title' => '제목', 'flow' => '첫째 줄(메뉴로 시작하기)', 'ask' => '둘째 줄(그냥 물어보기)', 'resume' => '셋째 줄(입력하다가 딴 질문하기)'];
+        foreach (self::GUIDE_LIMITS as $key => $max) {
+            if (! array_key_exists($key, $guide)) {
+                continue;
+            }
+            if (! is_string($guide[$key])) {
+                $errors[] = "안내 카드 {$names[$key]}은 글자로 넣어 주세요.";
+            } elseif (mb_strlen(trim($guide[$key])) > $max) {
+                $errors[] = "안내 카드 {$names[$key]}은 {$max}자까지 넣을 수 있습니다.";
+            }
         }
 
         return $errors;
