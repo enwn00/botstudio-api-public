@@ -103,9 +103,12 @@ final class GraphValidator
      * 저장을 막는 오류 — 구조 오류에 노드 설정의 저장 규칙(목록 노드의 상한 · 틀 · CSS 는 ListRules, 웹 콘텐츠의 주소 · 선택자 · 상한은 WebRules, 입력 폼의 이름 · 겹침 · 상한은 FormRules)을 더한다.
      * 테스트 탭(미리보기)은 구조만 본다(만드는 중인 설정도 돌려 볼 수 있게 — 대화 실행 서비스가 그릴 때 다시 거른다).
      *
+     * 버튼 선택 보기의 동의어 · 엔터티 값 · 대답 표시는 ChoiceRules — $entities(봇의 엔터티)를 주면 이은 엔터티 값이 봇에 있는지도 본다.
+     *
+     * @param  list<array<string, mixed>>|null  $entities
      * @return list<string>
      */
-    public static function saveErrors(mixed $graph): array
+    public static function saveErrors(mixed $graph, ?array $entities = null): array
     {
         $errors = self::structureErrors($graph);
         if ($errors !== []) {
@@ -121,6 +124,9 @@ final class GraphValidator
             }
             if (($node->type ?? '') === 'form') {
                 $errors = [...$errors, ...FormRules::errors($node->cfg ?? null, $name)];
+            }
+            if (($node->type ?? '') === 'choice') {
+                $errors = [...$errors, ...ChoiceRules::errors($node->cfg ?? null, $name, $entities)];
             }
         }
 
@@ -190,10 +196,11 @@ final class GraphValidator
      */
     /**
      * @param  array<string, list<string>>  $toolInputs  봇이 등록한 API 도구와 그 필수 입력 이름(PARTS 와 함께 본다)
+     * @param  list<array<string, mixed>>|null  $entities  봇의 엔터티 — 보기에 이은 엔터티 값이 봇에 있는지 본다
      */
-    public static function publishErrors(object $graph, string $selfKey, string $kind, array $flows, array $intentNames, ?array $publishedDocs = null, array $toolInputs = []): array
+    public static function publishErrors(object $graph, string $selfKey, string $kind, array $flows, array $intentNames, ?array $publishedDocs = null, array $toolInputs = [], ?array $entities = null): array
     {
-        $errors = self::saveErrors($graph);
+        $errors = self::saveErrors($graph, $entities);
         if ($errors !== []) {
             return $errors;
         }

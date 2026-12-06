@@ -35,13 +35,13 @@ class BotController extends Controller
             $this->failWith('name', ['봇 이름은 1~80자로 넣어 주세요.']);
         }
         $flows = is_array($body->flows ?? null) ? $body->flows : [];
+        $entities = BotNlu::normalizeEntities($this->toArray($body->entities ?? []));
         foreach ($flows as $index => $flow) {
-            $errors = GraphValidator::saveErrors($flow->graph ?? null);
+            $errors = GraphValidator::saveErrors($flow->graph ?? null, $entities);
             if ($errors !== []) {
                 $this->failWith("flows.$index", $errors);
             }
         }
-        $entities = BotNlu::normalizeEntities($this->toArray($body->entities ?? []));
         $intents = BotNlu::train(BotNlu::normalizeIntents($this->toArray($body->intents ?? [])));
         $this->failIfAny('entities', BotNlu::entityErrors($entities));
         $this->failIfAny('intents', BotNlu::intentErrors($intents, $entities));
