@@ -16,7 +16,15 @@ class FormRules
         'keep' => 10, 'keepValue' => 500, 'remoteDates' => 366, 'addressQuery' => 60, 'addressRows' => 20,
     ];
 
-    public const TYPES = ['radio', 'select', 'text', 'number', 'date', 'time', 'phone_verify', 'bizno', 'consent', 'address'];
+    public const TYPES = ['radio', 'select', 'text', 'number', 'date', 'time', 'phone_verify', 'bizno', 'consent', 'address', 'list', 'idv'];
+
+    /** 폼 안 목록의 데이터 출처 · 누르면 동작 — form.ts FORM_LIST_FROMS · FORM_LIST_TAPS 와 같다 */
+    private const LIST_FROMS = ['manual', 'var', 'api'];
+
+    private const LIST_TAPS = ['select', 'submit', 'next'];
+
+    /** 본인인증 결과로 저장할 수 있는 값 — form.ts IDV_SAVES 와 같다 */
+    private const IDV_SAVES = ['name', 'phone', 'birth'];
 
     private const PICK_TYPES = ['radio', 'select'];
 
@@ -104,7 +112,181 @@ class FormRules
             ],
             'source' => $source,
             'search' => self::search($f['search'] ?? null),
+            'list' => self::listCfg($f['list'] ?? null),
+            'idv' => self::idvCfg($f['idv'] ?? null),
         ];
+    }
+
+    /**
+     * 폼 안 목록 설정을 form.ts readList 와 같은 모양으로 — 객체가 아니면 없음. 칸 · 틀 · 줄은 ListRules 가 본다
+     *
+     * @return array{from: string, var: string, keys: list<string>, value: string, label: string, emptyText: string, keep: list<array{field: string, key: string}>, tap: string}|null
+     */
+    private static function listCfg(mixed $v): ?array
+    {
+        if (! is_array($v) || array_is_list($v) && $v !== []) {
+            return null;
+        }
+        $fields = is_array($v['fields'] ?? null) ? array_values($v['fields']) : [];
+
+        return [
+            'from' => in_array($v['from'] ?? null, self::LIST_FROMS, true) ? $v['from'] : 'manual',
+            'var' => self::str($v['var'] ?? ''),
+            'keys' => array_map(fn (mixed $f): string => self::str(is_array($f) ? ($f['key'] ?? '') : ''), $fields),
+            'value' => self::str($v['value'] ?? ''), 'label' => self::str($v['label'] ?? ''), 'emptyText' => self::str($v['emptyText'] ?? ''),
+            'keep' => array_map(fn (mixed $m): array => ['field' => self::str(is_array($m) ? ($m['field'] ?? '') : ''), 'key' => self::str(is_array($m) ? ($m['key'] ?? '') : '')], is_array($v['keep'] ?? null) ? array_values($v['keep']) : []),
+            'tap' => in_array($v['tap'] ?? null, self::LIST_TAPS, true) ? $v['tap'] : 'select',
+        ];
+    }
+
+    /**
+     * 본인인증 설정을 form.ts readIdv 와 같은 모양으로 — 객체가 아니면 없음
+     *
+     * @return array{button: string, save: array{name: string, phone: string, birth: string}}|null
+     */
+    private static function idvCfg(mixed $v): ?array
+    {
+        if (! is_array($v) || array_is_list($v) && $v !== []) {
+            return null;
+        }
+        $save = is_array($v['save'] ?? null) ? $v['save'] : [];
+
+        return ['button' => self::str($v['button'] ?? ''), 'save' => ['name' => self::str($save['name'] ?? ''), 'phone' => self::str($save['phone'] ?? ''), 'birth' => self::str($save['birth'] ?? '')]];
+    }
+
+    /**
+     * 폼 안 목록 항목의 저장 규칙 — form.ts listFieldErrors 와 같은 차례 · 문장
+     *
+     * @param  array<string, mixed>  $f
+     * @param  array<string, mixed>  $r
+     * @param  list<array<string, mixed>>  $fields
+     * @param  array<string, mixed>  $c
+     * @return list<string>
+     */
+    private static function listFieldErrors(array $f, array $r, int $i, array $fields, array $c, string $T): array
+    {
+        $L = self::LIMITS;
+        $label = $f['label'];
+        if ($f['type'] !== 'list') {
+            return ["{$T} 「{$label}」은 목록 항목만 목록 설정을 쓸 수 있습니다"];
+        }
+        $o = $r['list'] ?? null;
+        $k = $f['list'];
+        if (! is_array($o) || $k === null) {
+            return ["{$T} 「{$label}」의 목록 설정이 없습니다"];
+        }
+        $out = [];
+        $from = $o['from'] ?? null;
+        if (! in_array($from, self::LIST_FROMS, true)) {
+            $out[] = "{$T} 「{$label}」의 목록 데이터는 직접 입력 · 목록 변수 · API 중 하나여야 합니다";
+        }
+        $rows = is_array($o['rows'] ?? null) ? array_values($o['rows']) : [];
+        if ($from === 'manual' && (count($rows) < 1 || count($rows) > 20)) {
+            $out[] = "{$T} 「{$label}」의 직접 입력 항목은 1~20개입니다";
+        }
+        if ($from === 'var' && preg_match(self::KEY, $k['var']) !== 1) {
+            $out[] = "{$T} 「{$label}」의 목록 변수를 골라 주세요";
+        }
+        if ($from === 'api') {
+            $s = $f['source'];
+            if ($s === null) {
+                $out[] = "{$T} 「{$label}」의 API 도구를 골라 주세요";
+            } else {
+                if ($s['value'] !== '' || $s['label'] !== '' || $s['keep'] !== []) {
+                    $out[] = "{$T} 「{$label}」은 목록 설정에서 저장값 · 표시값 · 함께 저장할 값을 고릅니다";
+                }
+                // 도구 · 입력 · 목록 경로 · 성공 조건 · 0건 문구는 선택지 API 와 같은 문장(저장값 경로는 칸이 맡으므로 빈 값을 채워 본다)
+                $as = ['type' => 'select', 'source' => ['value' => $s['value'] !== '' ? $s['value'] : 'value', 'label' => '', 'keep' => []] + $s] + $f;
+                array_push($out, ...array_values(array_filter(self::sourceErrors($as, $i, $fields, $T), fn (string $e): bool => ! str_contains($e, '선택 · 날짜 항목만'))));
+            }
+        }
+        // 목록 노드 문장 — 출처 · 줄 수 · 0건 문구는 위에서 따로 본다
+        $node = $o;
+        $node['from'] = $from === 'manual' ? 'manual' : 'var';
+        $node['html'] = self::str($o['html'] ?? '');
+        $node['emptyText'] = '';
+        if ($from === 'manual') {
+            $node['rows'] = $rows;
+        } else {
+            unset($node['rows']);
+        }
+        foreach (ListRules::errors($node, '') as $e) {
+            if (! str_contains($e, '직접 입력 항목은')) {
+                $out[] = "{$T} 「{$label}」의 목록{$e}";
+            }
+        }
+        $keys = $k['keys'];
+        if ($k['value'] === '' || ! in_array($k['value'], $keys, true)) {
+            $out[] = "{$T} 「{$label}」의 저장값 칸을 골라 주세요";
+        }
+        if ($k['label'] !== '' && ! in_array($k['label'], $keys, true)) {
+            $out[] = "{$T} 「{$label}」의 표시값 칸 「{$k['label']}」이 목록 칸에 없습니다";
+        }
+        if (count($k['keep']) > $L['keep']) {
+            $out[] = "{$T} 「{$label}」에서 함께 저장할 값은 {$L['keep']}개까지입니다";
+        }
+        foreach ($k['keep'] as $x) {
+            if (! in_array($x['field'], $keys, true)) {
+                $out[] = "{$T} 「{$label}」에서 함께 저장할 칸 「{$x['field']}」이 목록 칸에 없습니다";
+            }
+            if (preg_match(self::KEY, $x['key']) !== 1 || str_starts_with($x['key'], 'sys_')) {
+                $out[] = "{$T} 「{$label}」에서 함께 저장할 이름 「{$x['key']}」은 영문 소문자로 시작하는 영문 소문자 · 숫자 · 밑줄이어야 합니다(sys_ 제외)";
+            }
+        }
+        $steps = self::steps($c);
+        if (! in_array($o['tap'] ?? null, self::LIST_TAPS, true)) {
+            $out[] = "{$T} 「{$label}」의 누르면 동작을 골라 주세요";
+        } elseif ($k['tap'] === 'next' && $steps === []) {
+            $out[] = "{$T} 「{$label}」의 「누르면 다음 단계」는 단계가 있는 전체 화면 시트에서만 쓸 수 있습니다";
+        } elseif ($k['tap'] === 'submit' && ($c['display'] ?? null) === 'sheet') {
+            $out[] = "{$T} 「{$label}」의 「누르면 이동」은 카드에서만 쓸 수 있습니다";
+        } elseif ($k['tap'] === 'next') {
+            $at = self::stepOf($steps, $fields);
+            $mine = $at[$f['key']] ?? null;
+            $same = array_values(array_filter($fields, fn (array $x): bool => ($at[$x['key']] ?? null) === $mine));
+            if (end($same)['key'] !== $f['key']) {
+                $out[] = "{$T} 「{$label}」의 「누르면 다음 단계」 목록은 그 단계의 마지막 항목이어야 합니다";
+            }
+        }
+        if (mb_strlen($k['emptyText']) > $L['emptyText']) {
+            $out[] = "{$T} 「{$label}」의 0건 문구는 {$L['emptyText']}자까지입니다";
+        }
+
+        return $out;
+    }
+
+    /**
+     * 본인인증 항목의 저장 규칙 — form.ts idvErrors 와 같은 차례 · 문장. 한 폼에 하나 · 인증번호 항목과 함께 둘 수 없음은 폼 전체에서 본다
+     *
+     * @param  array<string, mixed>  $f
+     * @param  array<string, mixed>  $r
+     * @return list<string>
+     */
+    private static function idvErrors(array $f, array $r, string $T): array
+    {
+        $label = $f['label'];
+        if ($f['type'] !== 'idv') {
+            return ["{$T} 「{$label}」은 본인인증 항목만 본인인증 설정을 쓸 수 있습니다"];
+        }
+        $v = $f['idv'];
+        if ($v === null) {
+            return ["{$T} 「{$label}」의 본인인증 설정이 없습니다"];
+        }
+        $out = [];
+        if (trim($v['button']) === '' || mb_strlen($v['button']) > 20) {
+            $out[] = "{$T} 「{$label}」의 버튼 문구는 1~20자입니다";
+        }
+        foreach (self::IDV_SAVES as $k) {
+            $name = $v['save'][$k];
+            if ($name !== '' && (preg_match(self::KEY, $name) !== 1 || str_starts_with($name, 'sys_'))) {
+                $out[] = "{$T} 「{$label}」의 결과 저장 이름 「{$name}」은 영문 소문자로 시작하는 영문 소문자 · 숫자 · 밑줄이어야 합니다(sys_ 제외)";
+            }
+        }
+        if (array_key_exists('mask', $r) || array_key_exists('keepRaw', $r)) {
+            $out[] = "{$T} 「{$label}」의 결과는 늘 가린 값으로 저장합니다";
+        }
+
+        return $out;
     }
 
     /**
@@ -204,9 +386,13 @@ class FormRules
      */
     private static function keepKeys(array $f): array
     {
-        $keep = $f['source']['keep'] ?? [];
+        $names = match (true) {
+            $f['type'] === 'list' => array_column($f['list']['keep'] ?? [], 'key'),
+            $f['type'] === 'idv' => array_values(array_filter($f['idv']['save'] ?? [], fn (string $k): bool => $k !== '')),
+            default => array_column($f['source']['keep'] ?? [], 'key'),
+        };
 
-        return array_values(array_filter(array_column($keep, 'key'), fn (string $k): bool => preg_match(self::KEY, $k) === 1 && ! str_starts_with($k, 'sys_')));
+        return array_values(array_filter($names, fn (string $k): bool => $k !== '' && preg_match(self::KEY, $k) === 1 && ! str_starts_with($k, 'sys_')));
     }
 
     /**
@@ -307,6 +493,9 @@ class FormRules
         }
         if ($f['type'] === 'address') {
             array_push($out, "{$k}_detail", "{$k}_zip");
+        }
+        if ($f['type'] === 'list') {
+            $out[] = "{$k}_label";
         }
         if ($f['type'] === 'phone_verify') {
             $out[] = "{$k}_verified";
@@ -418,8 +607,14 @@ class FormRules
             } elseif (array_filter($choices, fn (array $o): bool => $o['parent'] !== '') !== []) {
                 $out[] = "{$T} 「{$label}」의 보기에 상위값이 있는데 상위 항목을 고르지 않았습니다";
             }
-            if ($f['source'] !== null) {
+            if ($f['type'] === 'list' || array_key_exists('list', $r)) {
+                array_push($out, ...self::listFieldErrors($f, $r, $i, $fields, $c, $T));
+            }
+            if ($f['type'] !== 'list' && $f['source'] !== null) {
                 array_push($out, ...self::sourceErrors($f, $i, $fields, $T));
+            }
+            if ($f['type'] === 'idv' || array_key_exists('idv', $r)) {
+                array_push($out, ...self::idvErrors($f, $r, $T));
             }
             if ($f['search'] !== null) {
                 array_push($out, ...self::searchErrors($f, $T));
@@ -439,10 +634,10 @@ class FormRules
             if (array_key_exists('range', $r) && ! in_array($r['range'], ['future', 'any'], true)) {
                 $out[] = "{$T} 「{$label}」의 날짜 범위는 「오늘부터」 · 「지난 날도」 중 하나여야 합니다";
             }
-            if ($f['mask'] !== '' && ! in_array($f['mask'], self::MASKS_BY_TYPE[$f['type']] ?? [], true)) {
+            if ($f['type'] !== 'idv' && $f['mask'] !== '' && ! in_array($f['mask'], self::MASKS_BY_TYPE[$f['type']] ?? [], true)) {
                 $out[] = "{$T} 「{$label}」에는 「{$f['mask']}」 마스킹을 쓸 수 없습니다";
             }
-            if ($f['keepRaw'] && $f['mask'] === '') {
+            if ($f['type'] !== 'idv' && $f['keepRaw'] && $f['mask'] === '') {
                 $out[] = "{$T} 「{$label}」은 마스킹을 고른 항목만 원본을 보관할 수 있습니다";
             }
             $vf = is_array($r['verify'] ?? null) ? $r['verify'] : [];
@@ -462,6 +657,16 @@ class FormRules
         }
         if (count(array_filter($fields, fn (array $f): bool => $f['type'] === 'phone_verify')) > 1) {
             $out[] = "{$T}: 휴대폰 인증 항목은 하나만 둘 수 있습니다";
+        }
+        if (count(array_filter($fields, fn (array $f): bool => $f['type'] === 'list' && ($f['list']['tap'] ?? '') === 'submit')) > 1) {
+            $out[] = "{$T}: 「누르면 이동」 목록 항목은 하나만 둘 수 있습니다";
+        }
+        $idvCount = count(array_filter($fields, fn (array $f): bool => $f['type'] === 'idv'));
+        if ($idvCount > 1) {
+            $out[] = "{$T}: 휴대폰 본인인증 항목은 하나만 둘 수 있습니다";
+        }
+        if ($idvCount > 0 && array_filter($fields, fn (array $f): bool => $f['type'] === 'phone_verify') !== []) {
+            $out[] = "{$T}: 휴대폰 본인인증과 휴대폰 인증번호 항목은 한 폼에 함께 둘 수 없습니다";
         }
         array_push($out, ...self::checkErrors($c['check'] ?? null, array_key_exists('check', $c), $keys, $made, $T));
         array_push($out, ...self::stepErrors($c, $fields, $made, $T));
