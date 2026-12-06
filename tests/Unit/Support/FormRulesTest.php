@@ -185,4 +185,16 @@ class FormRulesTest extends TestCase
             $this->assertSame($c['errors'], FormRules::publishErrors($fill($c['cfg']), 'T'), $c['name']);
         }
     }
+
+    /** 폼 안 목록 · 본인인증 검사 — 대화 실행 서비스 test/fixtures/form-list-idv-rules.json 과 같은 사례 파일. 「T」는 노드 이름 */
+    public function test_list_and_idv_rules_match_the_runtime_cases(): void
+    {
+        $cases = json_decode((string) file_get_contents(__DIR__.'/form-list-idv-rules.json'), true);
+        foreach ($cases['save'] as $c) {
+            $this->assertSame($c['errors'], FormRules::errors($c['cfg'], 'T'), $c['name']);
+        }
+        foreach ($cases['publish'] as $c) {
+            $this->assertSame($c['errors'], FormRules::publishErrors($c['cfg'], 'T'), $c['name']);
+        }
+    }
 }
