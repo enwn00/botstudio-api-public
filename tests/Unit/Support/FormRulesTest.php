@@ -136,4 +136,16 @@ class FormRulesTest extends TestCase
         $this->assertSame([self::T.'에 입력 항목이 없습니다'], FormRules::publishErrors(['fields' => []], self::T));
         $this->assertSame([self::T.' 「이름」에 보기가 없습니다'], FormRules::publishErrors(['fields' => [$this->field(['type' => 'radio', 'options' => []])]], self::T));
     }
+
+    public function test_display_and_open_rules_match_the_runtime_sentences(): void
+    {
+        $form = fn (array $c): array => FormRules::errors(['fields' => [$this->field()], ...$c], self::T);
+        $this->assertSame([], $form(['display' => 'sheet', 'open' => 'auto']));
+        $this->assertSame([], $form(['display' => 'card', 'open' => 'button']));
+        $this->assertSame([
+            self::T.': 표시 방식은 「카드」 · 「전체 화면 시트」 중 하나여야 합니다',
+            self::T.': 열리는 방식은 「버튼을 누르면」 · 「바로」 중 하나여야 합니다',
+        ], $form(['display' => 'popup', 'open' => 'later']));
+        $this->assertSame([self::T.': 표시 방식은 「카드」 · 「전체 화면 시트」 중 하나여야 합니다'], $form(['display' => 1]));
+    }
 }
