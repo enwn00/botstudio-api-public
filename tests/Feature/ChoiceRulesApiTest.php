@@ -80,4 +80,17 @@ class ChoiceRulesApiTest extends TestCase
         ], $response->json('errors.graph'));
     }
 
+    public function test_entity_value_linked_from_a_choice_option_cannot_be_removed(): void
+    {
+        [$flow, $url] = $this->flowWithBranches();
+        $this->putJson($url, ['graph' => self::graph([['label' => '서울 남쪽', 'entity' => ['id' => 'branch', 'value' => '강남점']], ['label' => '경기']])])->assertOk();
+        $bot = "/api/v1/bots/{$flow->bot_id}";
+        $only = fn (array $values): array => ['entities' => [['id' => 'branch', 'name' => '지점', 'type' => 'list', 'values' => $values]]];
+
+        $this->patchJson($bot, $only([['value' => '판교점', 'synonyms' => []]]))
+            ->assertUnprocessable()
+            ->assertJsonFragment(["시나리오 「{$flow->name}」의 보기 「서울 남쪽」에 이은 엔터티 값(@지점=강남점)은 지울 수 없습니다"]);
+        // 이은 값은 남기고 다른 값만 지우는 것은 된다
+        $this->patchJson($bot, $only([['value' => '강남점', 'synonyms' => ['강남', '테헤란로점']]]))->assertOk();
+    }
 }
