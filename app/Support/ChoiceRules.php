@@ -26,6 +26,9 @@ class ChoiceRules
         if (is_object($cfg) && property_exists($cfg, 'skipText') && (! is_string($cfg->skipText) || mb_strlen($cfg->skipText) > $L['skipText'])) {
             $errors[] = "{$T}: 건너뛸 때 문구는 {$L['skipText']}자까지입니다";
         }
+        if (is_object($cfg) && property_exists($cfg, 'suggest') && ! is_bool($cfg->suggest)) {
+            $errors[] = "{$T}: 「제안만」 설정은 켜기 · 끄기만 됩니다";
+        }
         $owner = [];
         $clash = [];
         $seenEntity = [];
