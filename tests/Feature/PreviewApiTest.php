@@ -167,6 +167,19 @@ class PreviewApiTest extends TestCase
             && $request['field']['source']['tool'] === 'sample_branches' && $request['inputs'] === ['지역' => 'SEOUL'] && ! isset($request['fetch']) && isset($request['snapshot']));
     }
 
+    public function test_options_trial_passes_the_new_source_fields_and_the_response_view_through(): void
+    {
+        $this->runtimeAnswers(['state' => 'error', 'count' => 0, 'choices' => [], 'why' => '200 · 성공 조건 불일치(result.code = 3)', 'status' => 200, 'body' => ['result' => ['code' => 3]], 'bodyCut' => true]);
+        $flow = Flow::factory()->create();
+        $field = ['key' => 'branch', 'type' => 'select', 'source' => ['tool' => 'sample_branches', 'inputs' => [], 'list' => 'branches', 'value' => 'code', 'label' => 'name',
+            'ok' => ['path' => 'result.code', 'value' => '0'], 'keep' => [['path' => 'tel', 'key' => 'branch_tel']]]];
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/options", ['field' => $field])
+            ->assertOk()->assertJsonPath('data.status', 200)->assertJsonPath('data.body.result.code', 3)->assertJsonPath('data.bodyCut', true);
+        Http::assertSent(fn (Request $request): bool => $request['field']['source']['ok'] === ['path' => 'result.code', 'value' => '0']
+            && $request['field']['source']['keep'] === [['path' => 'tel', 'key' => 'branch_tel']]);
+    }
+
     public function test_options_trial_needs_a_field_with_a_tool(): void
     {
         $this->runtimeAnswers([]);
