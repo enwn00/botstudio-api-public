@@ -8,7 +8,7 @@ namespace App\Support;
  */
 class ChoiceRules
 {
-    public const LIMITS = ['syn' => 10, 'synText' => 30, 'desc' => 100];
+    public const LIMITS = ['syn' => 10, 'synText' => 30, 'desc' => 100, 'skipText' => 200];
 
     /**
      * @param  list<array<string, mixed>>|null  $entities  봇의 엔터티(BotNlu::normalizeEntities 꼴). null 이면 엔터티 값이 봇에 있는지는 보지 않는다
@@ -19,6 +19,13 @@ class ChoiceRules
         $L = self::LIMITS;
         $options = is_object($cfg) && is_array($cfg->options ?? null) ? array_values(array_filter($cfg->options, 'is_object')) : [];
         $errors = [];
+        // 값이 있으면 묻지 않기 — 켜기 · 끄기, 건너뛸 때 문구 길이(실행 서비스 rules.ts 와 같은 차례 · 문장)
+        if (is_object($cfg) && property_exists($cfg, 'skipIfSet') && ! is_bool($cfg->skipIfSet)) {
+            $errors[] = "{$T}: 「이미 값이 있으면 묻지 않기」 설정은 켜기 · 끄기만 됩니다";
+        }
+        if (is_object($cfg) && property_exists($cfg, 'skipText') && (! is_string($cfg->skipText) || mb_strlen($cfg->skipText) > $L['skipText'])) {
+            $errors[] = "{$T}: 건너뛸 때 문구는 {$L['skipText']}자까지입니다";
+        }
         $owner = [];
         $clash = [];
         $seenEntity = [];
