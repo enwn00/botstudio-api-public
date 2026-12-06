@@ -33,7 +33,7 @@ class FlowController extends Controller
             $this->failWith('id', ['이미 있는 시나리오 키입니다.']);
         }
         $name = $this->validName($this->textField($body, 'name'));
-        $errors = GraphValidator::saveErrors($body->graph ?? null);
+        $errors = GraphValidator::saveErrors($body->graph ?? null, BotNlu::normalizeEntities($bot->getAttribute('entities') ?? []));
         if ($errors !== []) {
             $this->failWith('graph', $errors);
         }
@@ -66,7 +66,7 @@ class FlowController extends Controller
             $flow->active = (bool) $body->active;
         }
         if (property_exists($body, 'graph')) {
-            $errors = GraphValidator::saveErrors($body->graph);
+            $errors = GraphValidator::saveErrors($body->graph, BotNlu::normalizeEntities($bot->getAttribute('entities') ?? []));
             if ($errors !== []) {
                 $this->failWith('graph', $errors);
             }
@@ -107,7 +107,7 @@ class FlowController extends Controller
         $graph = property_exists($body, 'graph') ? $body->graph : $flow->graph;
         $intentNames = array_column(BotNlu::fromStored($bot->intents ?? []), 'name');
         $publishedDocs = $bot->knowledgeDocs()->published()->pluck('doc_key')->all();
-        $errors = GraphValidator::publishErrors((object) $graph, $flow->flow_key, $flow->kind, $this->flowsOf($bot), $intentNames, $publishedDocs, GraphValidator::botToolInputs($bot->settings));
+        $errors = GraphValidator::publishErrors((object) $graph, $flow->flow_key, $flow->kind, $this->flowsOf($bot), $intentNames, $publishedDocs, GraphValidator::botToolInputs($bot->settings), BotNlu::normalizeEntities($bot->getAttribute('entities') ?? []));
         if ($errors !== []) {
             $this->failWith('graph', $errors);
         }

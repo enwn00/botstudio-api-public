@@ -9,6 +9,7 @@ use App\Models\Bot;
 use App\Models\Flow;
 use App\Support\BotNlu;
 use App\Support\BotSettings;
+use App\Support\ChoiceRules;
 use App\Support\GraphValidator;
 use App\Support\ReleasePublisher;
 use Illuminate\Http\JsonResponse;
@@ -35,13 +36,13 @@ class BotController extends Controller
             $this->failWith('name', ['봇 이름은 1~80자로 넣어 주세요.']);
         }
         $flows = is_array($body->flows ?? null) ? $body->flows : [];
+        $entities = BotNlu::normalizeEntities($this->toArray($body->entities ?? []));
         foreach ($flows as $index => $flow) {
-            $errors = GraphValidator::saveErrors($flow->graph ?? null);
+            $errors = GraphValidator::saveErrors($flow->graph ?? null, $entities);
             if ($errors !== []) {
                 $this->failWith("flows.$index", $errors);
             }
         }
-        $entities = BotNlu::normalizeEntities($this->toArray($body->entities ?? []));
         $intents = BotNlu::train(BotNlu::normalizeIntents($this->toArray($body->intents ?? [])));
         $this->failIfAny('entities', BotNlu::entityErrors($entities));
         $this->failIfAny('intents', BotNlu::intentErrors($intents, $entities));
@@ -141,6 +142,7 @@ class BotController extends Controller
             $intents = $sentIntents ? BotNlu::normalizeIntents($this->listFrom($body, 'intents'), $bot->intents ?? []) : BotNlu::fromStored($bot->intents ?? []);
             if ($sentEntities) {
                 $this->failIfAny('entities', BotNlu::entityErrors($entities));
+                $this->failIfAny('entities', $this->removedEntityValueErrors($bot, $entities));
                 $bot->entities = $entities;
             }
             $this->failIfAny($sentIntents ? 'intents' : 'entities', BotNlu::intentErrors($intents, $entities));
@@ -170,6 +172,37 @@ class BotController extends Controller
             $users = $bot->flows->filter(fn (Flow $flow): bool => $flow->kind === Flow::SCENARIO && GraphValidator::startIntent($flow->graph) === $name)->pluck('name')->all();
             if ($users !== []) {
                 $errors[] = "「{$name}」 인텐트로 시작하는 시나리오가 있어 지울 수 없습니다: ".implode(', ', $users);
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * 버튼 선택 보기가 이어 쓰는 엔터티 값은 지울 수 없다(초안 · 공개본 모두) — 지우면 그 보기를 말로 고를 수 없게 된다.
+     *
+     * @param  list<array<string, mixed>>  $entities
+     * @return list<string>
+     */
+    private function removedEntityValueErrors(Bot $bot, array $entities): array
+    {
+        $kept = [];
+        foreach ($entities as $entity) {
+            foreach ($entity['values'] ?? [] as $row) {
+                $kept[($entity['id'] ?? '')."\0".($row['value'] ?? '')] = true;
+            }
+        }
+        $names = array_column(BotNlu::normalizeEntities($bot->getAttribute('entities') ?? []), 'name', 'id');
+        $errors = [];
+        foreach (Flow::query()->where('bot_id', $bot->id)->get() as $flow) {
+            foreach ([$flow->getAttribute('graph'), $flow->getAttribute('live_graph')] as $graph) {
+                foreach (ChoiceRules::entityLinks($graph) as $link) {
+                    $tag = '@'.($names[$link['entity']] ?? $link['entity']).'='.$link['value'];
+                    $error = "시나리오 「{$flow->name}」의 보기 「{$link['label']}」에 이은 엔터티 값({$tag})은 지울 수 없습니다";
+                    if (! isset($kept[$link['entity']."\0".$link['value']]) && ! in_array($error, $errors, true)) {
+                        $errors[] = $error;
+                    }
+                }
             }
         }
 
