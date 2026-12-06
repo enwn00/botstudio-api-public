@@ -80,6 +80,22 @@ class ChoiceRulesApiTest extends TestCase
         ], $response->json('errors.graph'));
     }
 
+    public function test_skip_if_set_and_skip_text_are_saved_and_checked(): void
+    {
+        [, $url] = $this->flowWithBranches();
+        $T = self::T;
+        $options = [['label' => '빨강'], ['label' => '파랑']];
+        $this->putJson($url, ['graph' => self::graph($options, ['skipIfSet' => true, 'skipText' => '{color} 으로 진행할게요.'])])
+            ->assertOk()
+            ->assertJsonPath('data.graph.nodes.1.cfg.skipIfSet', true)
+            ->assertJsonPath('data.graph.nodes.1.cfg.skipText', '{color} 으로 진행할게요.');
+        $response = $this->putJson($url, ['graph' => self::graph($options, ['skipIfSet' => 'on', 'skipText' => str_repeat('ㄱ', 201)])])->assertUnprocessable();
+        $this->assertSame([
+            "{$T}: 「이미 값이 있으면 묻지 않기」 설정은 켜기 · 끄기만 됩니다",
+            "{$T}: 건너뛸 때 문구는 200자까지입니다",
+        ], $response->json('errors.graph'));
+    }
+
     public function test_entity_value_linked_from_a_choice_option_cannot_be_removed(): void
     {
         [$flow, $url] = $this->flowWithBranches();
