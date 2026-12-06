@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AiDraftController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BotController;
+use App\Http\Controllers\Api\ContextController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\FlowController;
@@ -27,6 +28,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/bots', [BotController::class, 'store']);
         Route::patch('/bots/{bot}', [BotController::class, 'update']);
         Route::post('/bots/{bot}/train', [BotController::class, 'train']);
+        Route::get('/bots/{bot}/contexts/usage', [ContextController::class, 'usage']);
+        Route::delete('/bots/{bot}/contexts/{name}', [ContextController::class, 'destroy']);
 
         // 릴리스(공개 스냅샷)가 대화 실행 서비스에 반영됐는지, 못 보낸 것 다시 보내기
         Route::get('/bots/{bot}/release', [ReleaseController::class, 'show']);
