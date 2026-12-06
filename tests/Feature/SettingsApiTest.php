@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Bot;
 use App\Models\BotRelease;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SettingsApiTest extends TestCase
@@ -71,6 +72,64 @@ class SettingsApiTest extends TestCase
         $response = $this->patchJson("/api/v1/bots/{$bot->id}", ['settings' => ['intro' => ['menus' => $menus]]]);
 
         $response->assertUnprocessable()->assertJsonValidationErrors(['settings' => '빠른 메뉴는 8개까지 넣을 수 있습니다.']);
+        $this->assertNull($bot->fresh()->settings);
+    }
+
+    public function test_bot_without_saved_guide_gets_the_default_guide_lines(): void
+    {
+        Bot::factory()->create();
+
+        $this->getJson('/api/v1/bots')->assertOk()
+            ->assertJsonPath('data.0.settings.intro.guide.use', true)
+            ->assertJsonPath('data.0.settings.intro.guide.title', '처음이라면 이렇게 해 보세요')
+            ->assertJsonPath('data.0.settings.intro.guide.resume', '입력 중에 궁금한 걸 물어보면, 답한 뒤 하던 입력으로 돌아와요.');
+    }
+
+    public function test_saved_guide_is_laid_over_the_default_one_field_at_a_time_and_goes_out_in_the_release(): void
+    {
+        $bot = Bot::factory()->create();
+
+        $response = $this->patchJson("/api/v1/bots/{$bot->id}", ['settings' => ['intro' => ['guide' => ['title' => ' 이렇게 써 보세요 ', 'ask' => '', 'extra' => 'x']]]]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.settings.intro.guide.title', '이렇게 써 보세요')
+            ->assertJsonPath('data.settings.intro.guide.ask', '')
+            ->assertJsonPath('data.settings.intro.guide.flow', '단계별로 물어보며 신청까지 도와드려요.');
+        $this->assertArrayNotHasKey('extra', $response->json('data.settings.intro.guide'));
+        $this->assertStringContainsString($bot->name, $response->json('data.settings.intro.greeting'), '인트로의 다른 칸은 그대로 기본값');
+        $guide = BotRelease::query()->where('bot_id', $bot->id)->sole()->snapshot->intro->guide;
+        $this->assertSame(['use' => true, 'title' => '이렇게 써 보세요', 'flow' => '단계별로 물어보며 신청까지 도와드려요.', 'ask' => '', 'resume' => '입력 중에 궁금한 걸 물어보면, 답한 뒤 하던 입력으로 돌아와요.'], (array) $guide);
+    }
+
+    public function test_guide_turned_off_is_kept_with_default_lines(): void
+    {
+        $bot = Bot::factory()->create();
+
+        $this->patchJson("/api/v1/bots/{$bot->id}", ['settings' => ['intro' => ['guide' => ['use' => false]]]])
+            ->assertOk()
+            ->assertJsonPath('data.settings.intro.guide.use', false)
+            ->assertJsonPath('data.settings.intro.guide.title', '처음이라면 이렇게 해 보세요');
+    }
+
+    /** @return array<string, array{mixed, string}> */
+    public static function badGuides(): array
+    {
+        return [
+            '모양' => [['처음'], '안내 카드 설정의 모양이 맞지 않습니다.'],
+            '사용 여부' => [['use' => 'yes'], '안내 카드 사용 여부는 켜기 · 끄기로 넣어 주세요.'],
+            '제목 30자' => [['title' => str_repeat('가', 31)], '안내 카드 제목은 30자까지 넣을 수 있습니다.'],
+            '셋째 줄 60자' => [['resume' => str_repeat('가', 61)], '안내 카드 셋째 줄(입력하다가 딴 질문하기)은 60자까지 넣을 수 있습니다.'],
+            '글자 아님' => [['flow' => ['a']], '안내 카드 첫째 줄(메뉴로 시작하기)은 글자로 넣어 주세요.'],
+        ];
+    }
+
+    #[DataProvider('badGuides')]
+    public function test_bad_guide_returns_422_with_message_and_saves_nothing(mixed $guide, string $message): void
+    {
+        $bot = Bot::factory()->create();
+
+        $this->patchJson("/api/v1/bots/{$bot->id}", ['settings' => ['intro' => ['guide' => $guide]]])
+            ->assertUnprocessable()->assertJsonValidationErrors(['settings' => $message]);
         $this->assertNull($bot->fresh()->settings);
     }
 }
