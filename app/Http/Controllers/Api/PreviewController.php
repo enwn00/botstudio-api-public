@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Concerns\ReadsJsonBody;
 use App\Http\Controllers\Controller;
 use App\Models\Bot;
 use App\Models\Flow;
+use App\Support\FormRules;
 use App\Support\GraphValidator;
 use App\Support\ReleaseSnapshot;
 use App\Support\RuntimeClient;
@@ -127,6 +128,31 @@ class PreviewController extends Controller
             'snapshot' => ReleaseSnapshot::preview($bot),
             'field' => $field,
             'inputs' => is_object($body->inputs ?? null) ? $body->inputs : new \stdClass,
+            ...$this->fetchFlag(),
+        ]);
+    }
+
+    /**
+     * 주소 찾기 시험 호출 — 입력 폼 설정 창의 주소 찾기 [시험 호출]. 저장하기 전의 주소 항목 설정(field)과 검색어로 찾은 주소(앞 20개) · 개수 · 상태를 본다.
+     * 도구 정의는 저장된 봇 설정에서만 읽는다. 읽기 전용 데모에서는 「바깥 가져오기 끔」을 붙여 예시 API 도구(흉내 응답)만 부른다.
+     */
+    public function address(Request $request, Bot $bot): JsonResponse
+    {
+        $body = $this->jsonBody($request);
+        $field = $body->field ?? null;
+        if (! is_object($field) || ! is_object($field->search ?? null) || ! is_string($field->search->tool ?? null) || $field->search->tool === '') {
+            $this->failWith('field', ['주소 찾기 도구가 있는 주소 항목 설정(field.search 의 도구)을 보내 주세요.']);
+        }
+        $query = $this->textField($body, 'query');
+        $length = mb_strlen(trim($query));
+        if ($length < 2 || $length > FormRules::LIMITS['addressQuery']) {
+            $this->failWith('query', ['검색어는 2~'.FormRules::LIMITS['addressQuery'].'자로 넣어 주세요.']);
+        }
+
+        return $this->forward('/internal/preview/address', [
+            'snapshot' => ReleaseSnapshot::preview($bot),
+            'field' => $field,
+            'query' => trim($query),
             ...$this->fetchFlag(),
         ]);
     }
