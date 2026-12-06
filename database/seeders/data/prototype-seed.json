@@ -328,6 +328,32 @@
         ],
         "slots": [],
         "answer": ""
+      },
+      {
+        "name": "회원 정보 확인",
+        "desc": "휴대폰 본인인증으로 자기 회원 정보를 확인하려는 말(시험용 흉내 본인인증 예시)",
+        "examples": [
+          {
+            "text": "회원 정보 확인하고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "휴대폰 본인인증 할게요",
+            "trained": true
+          },
+          {
+            "text": "본인인증 해 주세요",
+            "trained": true
+          },
+          {
+            "text": "내 회원 정보 확인해 줘",
+            "trained": true
+          },
+          {
+            "text": "본인인증으로 회원 확인",
+            "trained": true
+          }
+        ]
       }
     ],
     "contexts": [
@@ -4795,6 +4821,628 @@
             ]
           },
           "at": "11/29 15:00"
+        }
+      },
+      {
+        "id": "f_change_list",
+        "name": "예약 변경(폼 안 목록 예시)",
+        "kind": "일반",
+        "active": false,
+        "updated": "12/06 18:00",
+        "graph": {
+          "nodes": [
+            {
+              "id": "hn3a",
+              "type": "start",
+              "title": "예약 변경(폼 안 목록)",
+              "cfg": {
+                "intent": "예약 변경"
+              },
+              "x": 40,
+              "y": 60
+            },
+            {
+              "id": "hn3b",
+              "type": "form",
+              "title": "회원 확인",
+              "cfg": {
+                "title": "회원 확인",
+                "desc": "본인 확인을 위해 정보를 입력해 주세요.",
+                "fields": [
+                  {
+                    "key": "member_type",
+                    "label": "회원 유형",
+                    "type": "radio",
+                    "options": [
+                      "개인",
+                      "법인"
+                    ],
+                    "required": true,
+                    "visible": null
+                  },
+                  {
+                    "key": "member_name_input",
+                    "label": "이름",
+                    "type": "text",
+                    "required": true,
+                    "visible": {
+                      "target": "member_type",
+                      "op": "eq",
+                      "value": "개인"
+                    }
+                  },
+                  {
+                    "key": "phone",
+                    "label": "휴대폰 번호",
+                    "type": "phone_verify",
+                    "required": true,
+                    "visible": {
+                      "target": "member_type",
+                      "op": "eq",
+                      "value": "개인"
+                    }
+                  },
+                  {
+                    "key": "biz_no",
+                    "label": "사업자등록번호",
+                    "type": "bizno",
+                    "required": true,
+                    "visible": {
+                      "target": "member_type",
+                      "op": "eq",
+                      "value": "법인"
+                    }
+                  }
+                ]
+              },
+              "x": 300,
+              "y": 40
+            },
+            {
+              "id": "hn3c",
+              "type": "tool",
+              "title": "회원 찾기",
+              "cfg": {
+                "part": "member_find",
+                "inputs": {
+                  "회원 유형": "member_type",
+                  "이름": "member_name_input",
+                  "휴대폰 번호": "phone",
+                  "사업자등록번호": "biz_no"
+                }
+              },
+              "x": 580,
+              "y": 40
+            },
+            {
+              "id": "hn3d",
+              "type": "tool",
+              "title": "예약 내역 조회",
+              "cfg": {
+                "part": "reservation_list",
+                "inputs": {
+                  "회원번호": "member_no"
+                }
+              },
+              "x": 860,
+              "y": 40
+            },
+            {
+              "id": "hn3f",
+              "type": "form",
+              "title": "바꿀 예약 · 일시",
+              "cfg": {
+                "title": "바꿀 예약 · 일시",
+                "desc": "바꿀 예약을 고르고, 새 날짜와 시작 시간을 적어 주세요.",
+                "fields": [
+                  {
+                    "key": "selected_reservation_no",
+                    "label": "바꿀 예약",
+                    "type": "list",
+                    "required": true,
+                    "visible": null,
+                    "list": {
+                      "from": "var",
+                      "var": "reservations",
+                      "fields": [
+                        {
+                          "key": "when",
+                          "label": "이용일시",
+                          "type": "text"
+                        },
+                        {
+                          "key": "branch",
+                          "label": "지점",
+                          "type": "text"
+                        },
+                        {
+                          "key": "room",
+                          "label": "회의실",
+                          "type": "text"
+                        },
+                        {
+                          "key": "status",
+                          "label": "상태",
+                          "type": "text"
+                        },
+                        {
+                          "key": "no",
+                          "label": "예약번호",
+                          "type": "text"
+                        }
+                      ],
+                      "layout": "vertical",
+                      "cols": 2,
+                      "max": 10,
+                      "html": "",
+                      "css": "",
+                      "emptyText": "바꿀 수 있는 예약이 없어요.",
+                      "value": "no",
+                      "label": "when",
+                      "keep": [],
+                      "tap": "select"
+                    }
+                  },
+                  {
+                    "key": "new_date",
+                    "label": "바꿀 날짜",
+                    "type": "date",
+                    "required": true,
+                    "visible": null
+                  },
+                  {
+                    "key": "new_start",
+                    "label": "시작 시간",
+                    "type": "time",
+                    "required": true,
+                    "visible": null
+                  }
+                ]
+              },
+              "x": 1140,
+              "y": 40
+            },
+            {
+              "id": "hn3q",
+              "type": "set",
+              "title": "바꿀 일시 정리",
+              "cfg": {
+                "key": "new_time",
+                "value": "{new_date} {new_start}"
+              },
+              "x": 1700,
+              "y": 40
+            },
+            {
+              "id": "hn3g",
+              "type": "tool",
+              "title": "예약 변경 등록",
+              "cfg": {
+                "part": "reservation_change",
+                "inputs": {
+                  "예약번호": "selected_reservation_no",
+                  "바꿀 이용일시": "new_time"
+                }
+              },
+              "x": 1980,
+              "y": 40
+            },
+            {
+              "id": "hn3h",
+              "type": "message",
+              "title": "변경 완료",
+              "cfg": {
+                "text": "예약 일시를 바꿨어요.\n새 일시: {new_time}\n변경 번호: {changed_reservation_no}"
+              },
+              "x": 2260,
+              "y": 40
+            },
+            {
+              "id": "hn3i",
+              "type": "end",
+              "title": "종료",
+              "cfg": {
+                "text": "이용해 주셔서 감사해요."
+              },
+              "x": 2540,
+              "y": 60
+            },
+            {
+              "id": "hn3j",
+              "type": "handoff",
+              "title": "상담사 연결",
+              "cfg": {
+                "message": "상담사에게 연결할게요. 입력하신 내용을 함께 넘겨 드려요.",
+                "pass": [
+                  "member_no",
+                  "selected_reservation_no"
+                ]
+              },
+              "x": 860,
+              "y": 460
+            },
+            {
+              "id": "hn3k",
+              "type": "end",
+              "title": "상담 시간 안내",
+              "cfg": {
+                "text": "지금은 상담 시간이 아니에요. 평일 9시부터 18시까지 연결해 드려요."
+              },
+              "x": 1140,
+              "y": 520
+            },
+            {
+              "id": "hn3l",
+              "type": "end",
+              "title": "입력 취소",
+              "cfg": {
+                "text": "입력을 취소했어요. 필요하시면 다시 불러 주세요."
+              },
+              "x": 580,
+              "y": 600
+            },
+            {
+              "id": "hn3m",
+              "type": "message",
+              "title": "회원 없음 안내",
+              "cfg": {
+                "text": "입력하신 정보로 회원을 찾지 못했어요. 다시 확인해 주세요."
+              },
+              "x": 580,
+              "y": 330
+            },
+            {
+              "id": "hn3n",
+              "type": "end",
+              "title": "예약 없음 안내",
+              "cfg": {
+                "text": "예약 내역이 없어요. 새로 예약하시려면 「회의실 예약」이라고 말씀해 주세요."
+              },
+              "x": 1140,
+              "y": 320
+            },
+            {
+              "id": "hn3o",
+              "type": "message",
+              "title": "시간 마감 안내",
+              "cfg": {
+                "text": "그 시간은 이미 찼어요. 다른 시간을 골라 주세요."
+              },
+              "x": 1980,
+              "y": 330
+            }
+          ],
+          "edges": [
+            {
+              "id": "he3p",
+              "from": "hn3a",
+              "port": "다음",
+              "to": "hn3b"
+            },
+            {
+              "id": "he3q",
+              "from": "hn3b",
+              "port": "완료",
+              "to": "hn3c"
+            },
+            {
+              "id": "he3r",
+              "from": "hn3b",
+              "port": "인증 3회 실패",
+              "to": "hn3j"
+            },
+            {
+              "id": "he3s",
+              "from": "hn3b",
+              "port": "나가기",
+              "to": "hn3l"
+            },
+            {
+              "id": "he3t",
+              "from": "hn3c",
+              "port": "성공",
+              "to": "hn3d"
+            },
+            {
+              "id": "he3u",
+              "from": "hn3c",
+              "port": "대상 없음",
+              "to": "hn3m"
+            },
+            {
+              "id": "he3v",
+              "from": "hn3c",
+              "port": "시스템 오류",
+              "to": "hn3j"
+            },
+            {
+              "id": "he3w",
+              "from": "hn3m",
+              "port": "다음",
+              "to": "hn3b"
+            },
+            {
+              "id": "he3y",
+              "from": "hn3d",
+              "port": "대상 없음",
+              "to": "hn3n"
+            },
+            {
+              "id": "he3z",
+              "from": "hn3d",
+              "port": "시스템 오류",
+              "to": "hn3j"
+            },
+            {
+              "id": "he44",
+              "from": "hn3g",
+              "port": "성공",
+              "to": "hn3h"
+            },
+            {
+              "id": "he45",
+              "from": "hn3g",
+              "port": "변경 불가 시간",
+              "to": "hn3o"
+            },
+            {
+              "id": "he46",
+              "from": "hn3g",
+              "port": "시스템 오류",
+              "to": "hn3j"
+            },
+            {
+              "id": "he48",
+              "from": "hn3h",
+              "port": "다음",
+              "to": "hn3i"
+            },
+            {
+              "id": "he49",
+              "from": "hn3j",
+              "port": "상담 시간 아님",
+              "to": "hn3k"
+            },
+            {
+              "id": "he4z",
+              "from": "hn3q",
+              "port": "다음",
+              "to": "hn3g"
+            },
+            {
+              "id": "he40",
+              "from": "hn3d",
+              "port": "성공",
+              "to": "hn3f"
+            },
+            {
+              "id": "he42",
+              "from": "hn3f",
+              "port": "완료",
+              "to": "hn3q"
+            },
+            {
+              "id": "he43",
+              "from": "hn3f",
+              "port": "나가기",
+              "to": "hn3l"
+            },
+            {
+              "id": "he47",
+              "from": "hn3o",
+              "port": "다음",
+              "to": "hn3f"
+            }
+          ]
+        }
+      },
+      {
+        "id": "f_member_idv",
+        "name": "회원 정보 확인",
+        "kind": "일반",
+        "active": true,
+        "updated": "12/06 18:00",
+        "graph": {
+          "nodes": [
+            {
+              "id": "iv1",
+              "type": "start",
+              "title": "회원 정보 확인",
+              "cfg": {
+                "intent": "회원 정보 확인"
+              },
+              "x": 40,
+              "y": 60
+            },
+            {
+              "id": "iv2",
+              "type": "form",
+              "title": "본인인증",
+              "cfg": {
+                "title": "회원 정보 확인",
+                "desc": "휴대폰 본인인증으로 회원 정보를 확인해요(시험용 흉내 창 — 실제 인증이 아니에요). 결과는 가려서 보관해요.",
+                "submitLabel": "확인",
+                "fields": [
+                  {
+                    "key": "member_idv",
+                    "label": "휴대폰 본인인증",
+                    "type": "idv",
+                    "required": true,
+                    "visible": null,
+                    "idv": {
+                      "button": "휴대폰 본인인증",
+                      "save": {
+                        "name": "idv_name",
+                        "phone": "idv_phone",
+                        "birth": "idv_birth"
+                      }
+                    }
+                  }
+                ]
+              },
+              "x": 300,
+              "y": 40
+            },
+            {
+              "id": "iv3",
+              "type": "message",
+              "title": "확인 결과",
+              "cfg": {
+                "text": "본인인증을 마쳤어요.\n이름: {idv_name}\n휴대폰: {idv_phone}\n생년월일: {idv_birth}"
+              },
+              "x": 580,
+              "y": 40
+            },
+            {
+              "id": "iv4",
+              "type": "end",
+              "title": "종료",
+              "cfg": {
+                "text": "이용해 주셔서 감사해요."
+              },
+              "x": 860,
+              "y": 60
+            },
+            {
+              "id": "iv5",
+              "type": "end",
+              "title": "입력 취소",
+              "cfg": {
+                "text": "본인인증을 그만뒀어요. 필요하시면 다시 불러 주세요."
+              },
+              "x": 580,
+              "y": 330
+            }
+          ],
+          "edges": [
+            {
+              "id": "ie1",
+              "from": "iv1",
+              "port": "다음",
+              "to": "iv2"
+            },
+            {
+              "id": "ie2",
+              "from": "iv2",
+              "port": "완료",
+              "to": "iv3"
+            },
+            {
+              "id": "ie3",
+              "from": "iv2",
+              "port": "나가기",
+              "to": "iv5"
+            },
+            {
+              "id": "ie4",
+              "from": "iv3",
+              "port": "다음",
+              "to": "iv4"
+            }
+          ]
+        },
+        "live": {
+          "ver": 1,
+          "graph": {
+            "nodes": [
+              {
+                "id": "iv1",
+                "type": "start",
+                "title": "회원 정보 확인",
+                "cfg": {
+                  "intent": "회원 정보 확인"
+                },
+                "x": 40,
+                "y": 60
+              },
+              {
+                "id": "iv2",
+                "type": "form",
+                "title": "본인인증",
+                "cfg": {
+                  "title": "회원 정보 확인",
+                  "desc": "휴대폰 본인인증으로 회원 정보를 확인해요(시험용 흉내 창 — 실제 인증이 아니에요). 결과는 가려서 보관해요.",
+                  "submitLabel": "확인",
+                  "fields": [
+                    {
+                      "key": "member_idv",
+                      "label": "휴대폰 본인인증",
+                      "type": "idv",
+                      "required": true,
+                      "visible": null,
+                      "idv": {
+                        "button": "휴대폰 본인인증",
+                        "save": {
+                          "name": "idv_name",
+                          "phone": "idv_phone",
+                          "birth": "idv_birth"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "x": 300,
+                "y": 40
+              },
+              {
+                "id": "iv3",
+                "type": "message",
+                "title": "확인 결과",
+                "cfg": {
+                  "text": "본인인증을 마쳤어요.\n이름: {idv_name}\n휴대폰: {idv_phone}\n생년월일: {idv_birth}"
+                },
+                "x": 580,
+                "y": 40
+              },
+              {
+                "id": "iv4",
+                "type": "end",
+                "title": "종료",
+                "cfg": {
+                  "text": "이용해 주셔서 감사해요."
+                },
+                "x": 860,
+                "y": 60
+              },
+              {
+                "id": "iv5",
+                "type": "end",
+                "title": "입력 취소",
+                "cfg": {
+                  "text": "본인인증을 그만뒀어요. 필요하시면 다시 불러 주세요."
+                },
+                "x": 580,
+                "y": 330
+              }
+            ],
+            "edges": [
+              {
+                "id": "ie1",
+                "from": "iv1",
+                "port": "다음",
+                "to": "iv2"
+              },
+              {
+                "id": "ie2",
+                "from": "iv2",
+                "port": "완료",
+                "to": "iv3"
+              },
+              {
+                "id": "ie3",
+                "from": "iv2",
+                "port": "나가기",
+                "to": "iv5"
+              },
+              {
+                "id": "ie4",
+                "from": "iv3",
+                "port": "다음",
+                "to": "iv4"
+              }
+            ]
+          },
+          "at": "12/06 18:00"
         }
       }
     ],
