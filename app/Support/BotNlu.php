@@ -9,7 +9,7 @@ namespace App\Support;
 final class BotNlu
 {
     /** 화면과 챗봇이 함께 쓰는 기본 엔터티(날짜 · 시간 …). 저장하지 않고 이름만 맞춘다. */
-    public const SYSTEM_ENTITIES = ['sys.date', 'sys.time', 'sys.number', 'sys.phone', 'sys.bizno', 'sys.email'];
+    public const SYSTEM_ENTITIES = ['sys.period', 'sys.date', 'sys.time', 'sys.number', 'sys.phone', 'sys.bizno', 'sys.email'];
 
     public const ENTITY_TYPES = ['list', 'regex'];
 
