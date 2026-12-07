@@ -248,6 +248,7 @@ class PreviewController extends Controller
      * 실행 서비스에 넘기고 답을 그대로 돌려준다. 실행 서비스가 거절하면 그 문장을, 닿지 않으면 사람이 읽을 문장을 돌려준다.
      *
      * adminOnly 인 대화 응답은 로그인한 관리자가 아니면(읽기 전용 데모의 방문자) 실행 기록 · 변수 · 턴 분석을 지우고 넘긴다 — 대화와 지금 노드만 남는다.
+     * AI 봇 만들기 토큰(그 봇의 초안을 만드는 실행)은 지우지 않는다 — 회귀 시험을 다시 돌릴 때 지나간 노드(turn.path)를 견준다.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -277,7 +278,7 @@ class PreviewController extends Controller
         }
 
         $data = $response->json();
-        if ($adminOnly && ! Auth::check() && is_array($data)) {
+        if ($adminOnly && ! Auth::check() && ! request()->attributes->has('ai_agent') && is_array($data)) {
             $data = self::withoutLogs($data);
         }
 

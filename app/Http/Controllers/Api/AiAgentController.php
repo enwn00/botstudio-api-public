@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\Concerns\ReadsJsonBody;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\FlowResource;
 use App\Models\AiAgentToken;
 use App\Models\Bot;
 use App\Models\Flow;
@@ -11,6 +12,7 @@ use App\Models\KnowledgeDoc;
 use App\Support\BotNlu;
 use App\Support\EvalFailed;
 use App\Support\EvalRunner;
+use App\Support\KnowledgeImporter;
 use App\Support\ReleasePublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -161,7 +163,6 @@ class AiAgentController extends Controller
         return $flows->update($request, $bot, $flowKey, $releases)->response();
     }
 
-    /** save_knowledge(새로) — 지식 문서를 초안으로 넣는다 */
     /** read_doc — 지식 문서 하나의 제목 · 초안 본문(관리자가 넘긴 자료를 읽을 때). 읽기라 확인 전에도 된다 */
     public function showDoc(Bot $bot, string $docKey): JsonResponse
     {
@@ -173,9 +174,28 @@ class AiAgentController extends Controller
         return response()->json(['data' => ['id' => $doc->doc_key, 'title' => $doc->title, 'body' => $doc->body, 'published' => $doc->live_version !== null]]);
     }
 
+    /** diff_versions — 시나리오 하나의 초안 그래프와 운영 판(판 목록 · 판 그래프는 FlowVersionController 를 그대로 쓴다) */
+    public function showFlow(Bot $bot, string $flowKey): FlowResource
+    {
+        return new FlowResource(Flow::query()->where('bot_id', $bot->id)->where('flow_key', $flowKey)->firstOrFail());
+    }
+
+    /** save_knowledge(새로) — 지식 문서를 초안으로 넣는다 */
     public function storeDoc(Request $request, Bot $bot, KnowledgeController $docs): JsonResponse
     {
         $response = $docs->store($request, $bot);
+        $key = (string) ($response->getData(true)['data']['id'] ?? '');
+        if ($key !== '') {
+            $this->token($request)->remember('docs', $key);
+        }
+
+        return $response;
+    }
+
+    /** save_knowledge(웹 주소 · PDF 주소) — 관리자 화면의 [웹 주소로 넣기]와 같은 길로 초안 문서를 만든다 */
+    public function importDoc(Request $request, Bot $bot, KnowledgeController $docs, KnowledgeImporter $importer): JsonResponse
+    {
+        $response = $docs->importUrl($request, $bot, $importer);
         $key = (string) ($response->getData(true)['data']['id'] ?? '');
         if ($key !== '') {
             $this->token($request)->remember('docs', $key);

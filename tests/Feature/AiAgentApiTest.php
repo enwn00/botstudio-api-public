@@ -7,7 +7,9 @@ use App\Models\AiAgentToken;
 use App\Models\Bot;
 use App\Models\BotRelease;
 use App\Models\Flow;
+use App\Models\FlowPublish;
 use App\Models\KnowledgeDoc;
+use App\Models\RegressionTest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -113,6 +115,7 @@ class AiAgentApiTest extends TestCase
             ['PUT', '/flows/ai_x', ['name' => '환불', 'graph' => $graph]],
             ['POST', '/knowledge', ['title' => '환불 규정', 'body' => '7일 안에']],
             ['PUT', '/knowledge/k1', ['title' => '환불 규정', 'body' => '7일 안에']],
+            ['POST', '/knowledge/url', ['url' => 'https://example.com/refund.pdf']],
             ['POST', '/evals', ['evals' => [['환불', '환불 요청']]]],
         ];
         foreach ($writes as [$method, $path, $body]) {
@@ -282,5 +285,66 @@ class AiAgentApiTest extends TestCase
         $this->actingAs((new User)->forceFill(['id' => 1, 'name' => '관리자', 'email' => 'a@example.test']));
         $this->postJson("/api/v1/bots/{$bot->id}/preview/classify", ['texts' => ['환불']])->assertOk();
         Http::assertSent(fn (Request $request): bool => $request['snapshot']['intents'][0]['examples'] === []);
+    }
+
+    public function test_flow_versions_draft_and_regressions_can_be_read_before_confirmation(): void
+    {
+        [$bot, $plain] = $this->botWithToken(confirmed: false);
+        $base = "/api/v1/ai-agent/bots/{$bot->id}";
+        $live = json_decode(json_encode(self::GRAPH));
+        $draft = json_decode(json_encode(self::GRAPH));
+        $draft->nodes[1]->cfg->text = '환불은 7일 안에 신청할 수 있어요.';
+        $flow = Flow::factory()->published(2, $live)->create(['bot_id' => $bot->id, 'graph' => $draft]);
+        FlowPublish::query()->create(['bot_id' => $bot->id, 'flow_key' => $flow->flow_key, 'flow_name' => $flow->name, 'version' => 1, 'memo' => '첫 판', 'graph' => null, 'published_at' => now()->subDay()]);
+        FlowPublish::query()->create(['bot_id' => $bot->id, 'flow_key' => $flow->flow_key, 'flow_name' => $flow->name, 'version' => 2, 'memo' => '둘째 판', 'graph' => $live, 'published_at' => now()]);
+
+        $this->agent('GET', "{$base}/flows/{$flow->flow_key}", $plain)->assertOk()
+            ->assertJsonPath('data.graph.nodes.1.cfg.text', '환불은 7일 안에 신청할 수 있어요.')
+            ->assertJsonPath('data.live.ver', 2);
+        $this->agent('GET', "{$base}/flows/{$flow->flow_key}/versions", $plain)->assertOk()
+            ->assertJsonPath('data.0.ver', 2)->assertJsonPath('data.0.live', true)->assertJsonPath('data.1.hasGraph', false);
+        $this->agent('GET', "{$base}/flows/{$flow->flow_key}/versions/2", $plain)->assertOk()
+            ->assertJsonPath('data.graph.nodes.1.cfg.text', '환불은 마이페이지에서 신청할 수 있어요.');
+        $this->agent('GET', "{$base}/flows/{$flow->flow_key}/versions/9", $plain)->assertNotFound();
+        // 판을 되돌리는 경로는 없다 — 초안을 덮어쓰는 일은 관리자가 판 비교 창에서 한다
+        $this->agent('POST', "{$base}/flows/{$flow->flow_key}/versions/1/restore", $plain)->assertNotFound();
+
+        RegressionTest::query()->create(['bot_id' => $bot->id, 'name' => '환불 대화', 'body' => (object) ['start' => new \stdClass, 'steps' => [['input' => null, 'expect' => ['say' => ['안녕하세요'], 'nodes' => []]]]]]);
+        $other = Bot::factory()->create();
+        RegressionTest::query()->create(['bot_id' => $other->id, 'name' => '남의 시험', 'body' => (object) ['start' => new \stdClass, 'steps' => []]]);
+        $otherFlow = Flow::factory()->create(['bot_id' => $other->id]);
+        $this->agent('GET', "{$base}/regressions", $plain)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', '환불 대화')
+            ->assertJsonPath('data.0.steps.0.expect.say.0', '안녕하세요');
+        $this->agent('GET', "{$base}/flows/{$otherFlow->flow_key}", $plain)->assertNotFound();
+    }
+
+    public function test_url_import_makes_a_draft_doc_of_this_run(): void
+    {
+        [$bot, $plain] = $this->botWithToken();
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => self::SECRET]);
+        Http::fake(['runtime.test/internal/knowledge/import-url' => Http::response(['title' => '이용 안내', 'body' => "## 1쪽\n\n환불은 7일 안에", 'url' => 'https://example.com/guide.pdf', 'truncated' => false])]);
+        $base = "/api/v1/ai-agent/bots/{$bot->id}";
+
+        $doc = $this->agent('POST', "{$base}/knowledge/url", $plain, ['url' => 'https://example.com/guide.pdf'])->assertCreated()
+            ->assertJsonPath('data.title', '이용 안내')->assertJsonPath('meta.truncated', false)->json('data');
+        $row = KnowledgeDoc::query()->where('doc_key', $doc['id'])->firstOrFail();
+        $this->assertSame(['url', 'https://example.com/guide.pdf', null], [$row->source_kind, $row->source_url, $row->live_version]);
+        // 이 실행이 넣은 문서라 고칠 수 있다
+        $this->agent('PUT', "{$base}/knowledge/{$doc['id']}", $plain, ['title' => '이용 안내', 'body' => '환불은 14일 안에'])->assertOk();
+        $this->agent('POST', "{$base}/knowledge/url", $plain, ['url' => 'ftp://example.com/a'])->assertUnprocessable();
+    }
+
+    public function test_agent_preview_keeps_the_turn_path_for_regression_runs(): void
+    {
+        [$bot, $plain] = $this->botWithToken(confirmed: false);
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => self::SECRET]);
+        Http::fake(['runtime.test/internal/preview/sessions' => Http::response([
+            'sessionId' => 'p_abc', 'messages' => [['index' => 0, 'type' => 'bot', 'text' => '안녕하세요']],
+            'turn' => ['path' => [['node' => 'n1']]], 'debug' => ['trace' => ['x'], 'vars' => ['a' => 1], 'at' => 'n1', 'stack' => [], 'toolResults' => []],
+        ])]);
+
+        $this->agent('POST', "/api/v1/ai-agent/bots/{$bot->id}/preview/sessions", $plain, ['caller' => '01012345678'])->assertOk()
+            ->assertJsonPath('data.turn.path.0.node', 'n1');
+        Http::assertSent(fn (Request $request): bool => $request['caller'] === '01012345678');
     }
 }
