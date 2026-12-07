@@ -37,12 +37,17 @@ class FlowVersionController extends Controller
         ])->values()->all()]);
     }
 
-    /** 판 하나의 그래프 */
+    /** 판 하나의 그래프와 고객용 이름(비었으면 null) */
     public function show(Bot $bot, string $flowKey, int $version): JsonResponse
     {
         $flow = $this->findFlow($bot, $flowKey);
+        $graph = $this->graphOf($bot, $flow, $version);
+        // 운영 중인 판은 운영 값이 곧 그 판이다(이 칸을 넣기 전에 공개했어도)
+        $customerName = $version === $flow->live_version
+            ? $flow->live_customer_name
+            : $this->publishes($bot, $flow)->where('version', $version)->value('customer_name');
 
-        return response()->json(['data' => ['ver' => $version, 'graph' => $this->graphOf($bot, $flow, $version)]]);
+        return response()->json(['data' => ['ver' => $version, 'customerName' => $customerName, 'graph' => $graph]]);
     }
 
     /** 이전 판을 초안으로 — 지금 초안을 그 판의 그래프로 바꾼다(저장과 같은 검사를 거친다). 공개는 따로 한다 */
