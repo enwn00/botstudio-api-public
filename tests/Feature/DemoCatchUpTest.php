@@ -82,6 +82,31 @@ class DemoCatchUpTest extends TestCase
         $this->artisan('demo:catch-up')->expectsOutputToContain('더할 것이 없습니다')->assertSuccessful();
     }
 
+    public function test_it_adds_the_seed_step_check_while_the_step_still_has_none(): void
+    {
+        $this->app['env'] = 'local';
+        $this->seed(PrototypeSeeder::class);
+        // 「입주 상담 신청」 2단계에 단계 검증을 넣기 전의 DB
+        $moveIn = Flow::where('bot_id', 'b1')->where('flow_key', 'f_move_in')->firstOrFail();
+        foreach (['graph', 'live_graph'] as $column) {
+            $graph = $moveIn->{$column};
+            foreach ($graph->nodes as $node) {
+                if ($node->id === 'nm2') {
+                    unset($node->cfg->steps[1]->check);
+                }
+            }
+            $moveIn->{$column} = $graph;
+        }
+        $moveIn->save();
+
+        $this->artisan('demo:catch-up')->expectsOutputToContain('입주 상담 신청 ›')->assertSuccessful();
+        foreach (['graph', 'live_graph'] as $column) {
+            $step = collect($moveIn->refresh()->{$column}->nodes)->firstWhere('id', 'nm2')->cfg->steps[1];
+            $this->assertSame('sample_company', $step->check->tool, $column);
+        }
+        $this->artisan('demo:catch-up')->expectsOutputToContain('더할 것이 없습니다')->assertSuccessful();
+    }
+
     public function test_it_reroutes_changed_seed_edges_only_while_they_still_point_to_the_old_node(): void
     {
         $this->app['env'] = 'local';

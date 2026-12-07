@@ -25,13 +25,14 @@ class PrototypeSeeder extends Seeder
     /**
      * 처음 데이터에서 고친 노드 — demo:catch-up 이 이미 있는 예시 봇에도 그 노드의 설정을 처음 데이터 것으로 바꾼다.
      * 관리자가 고친 노드를 덮어쓰지 않도록, 고치기 전의 처음 데이터 모양일 때만 바꾼다(old 가 그 판정).
-     * 봇 → 시나리오 → 노드 → 판정('end_text': 맺음말이 옛 문구 · 'text:{옛 문구}': 안내 문구가 그 옛 문구 · 'no_field:{key}': 그 항목이 아직 없는 폼)
+     * 봇 → 시나리오 → 노드 → 판정('end_text': 맺음말이 옛 문구 · 'text:{옛 문구}': 안내 문구가 그 옛 문구 · 'no_field:{key}': 그 항목이 아직 없는 폼 ·
+     * 'no_step_check:{n}': n번째(0부터) 단계에 아직 단계 검증이 없는 폼)
      */
     private const NODE_UPDATES = [
         'b1' => [
             'f_coupon' => ['nc2' => 'no_field:coupon_region', 'nc4' => 'end_text'],
             'f_branches' => ['nb6' => 'end_text', 'nb7' => 'text:'.self::OLD_BUTTON_AGAIN],
-            'f_move_in' => ['nm4' => 'end_text'],
+            'f_move_in' => ['nm4' => 'end_text', 'nm2' => 'no_step_check:1'],
             'f_fallback' => ['n4v' => 'text:'.self::OLD_NO_UNDERSTAND],
         ],
         'b2' => [
@@ -311,6 +312,12 @@ class PrototypeSeeder extends Seeder
             $key = substr($old, strlen('no_field:'));
 
             return is_array($cfg->fields ?? null) && ! collect($cfg->fields)->contains(fn (mixed $f): bool => is_object($f) && ($f->key ?? null) === $key);
+        }
+
+        if (str_starts_with($old, 'no_step_check:')) {
+            $step = ($cfg->steps ?? [])[(int) substr($old, strlen('no_step_check:'))] ?? null;
+
+            return is_object($step) && ! isset($step->check);
         }
 
         return false;
