@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\ContextController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\FlowController;
+use App\Http\Controllers\Api\FlowVersionController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\KnowledgeController;
 use App\Http\Controllers\Api\MetricsController;
@@ -39,6 +40,10 @@ Route::prefix('v1')->group(function (): void {
         Route::put('/bots/{bot}/flows/{flowKey}', [FlowController::class, 'update']);
         Route::delete('/bots/{bot}/flows/{flowKey}', [FlowController::class, 'destroy']);
         Route::post('/bots/{bot}/flows/{flowKey}/publish', [FlowController::class, 'publish']);
+        // 공개 판 — 이전 판 목록 · 판 하나 · 이전 판을 초안으로 되돌리기(운영 버전은 그대로, 다시 공개해야 나간다)
+        Route::get('/bots/{bot}/flows/{flowKey}/versions', [FlowVersionController::class, 'index']);
+        Route::get('/bots/{bot}/flows/{flowKey}/versions/{version}', [FlowVersionController::class, 'show'])->whereNumber('version');
+        Route::post('/bots/{bot}/flows/{flowKey}/versions/{version}/restore', [FlowVersionController::class, 'restore'])->whereNumber('version');
 
         // 지식 문서 — 초안을 고치고 [공개]하면 조각으로 나뉘어 릴리스에 실린다
         Route::get('/bots/{bot}/knowledge', [KnowledgeController::class, 'index']);
