@@ -137,6 +137,19 @@ class FlowApiTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_saving_accepts_a_chart_node_and_refuses_one_past_the_limits(): void
+    {
+        $flow = Flow::factory()->create();
+        $start = ['id' => 's', 'type' => 'start', 'title' => '시작', 'cfg' => ['intent' => '예약 변경'], 'x' => 0, 'y' => 0];
+        $chart = fn (array $cfg): array => ['id' => 'c', 'type' => 'chart', 'title' => '주문 차트', 'cfg' => $cfg, 'x' => 0, 'y' => 0];
+        $url = "/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}";
+        $ok = ['source' => 'daily_orders', 'kind' => 'bar', 'x' => 'day', 'series' => [['field' => 'orders', 'label' => '주문 수', 'color' => 'green']], 'max' => 31];
+
+        $this->putJson($url, ['graph' => ['nodes' => [$start, $chart($ok)], 'edges' => []]])->assertOk();
+        $this->putJson($url, ['graph' => ['nodes' => [$start, $chart([...$ok, 'max' => 100])], 'edges' => []]])
+            ->assertUnprocessable()->assertJsonFragment(['「주문 차트」: 그릴 점 수는 1~60입니다']);
+    }
+
     public function test_seeded_move_in_form_uses_the_new_form_fields_and_can_be_published_again(): void
     {
         $this->seed(PrototypeSeeder::class);
