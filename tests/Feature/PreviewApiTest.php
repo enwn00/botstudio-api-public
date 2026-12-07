@@ -9,6 +9,7 @@ use Database\Factories\FlowFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -283,5 +284,70 @@ class PreviewApiTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/preview/knowledge'
             && $request['query'] === '주차 되나요?' && $request['minScore'] === 0.5
             && $request['snapshot']['knowledge']['docs'][0]['id'] === 'draft_doc');
+    }
+
+    /** 봇 테스트가 받는 대화 응답 — 실행 서비스가 주는 모양을 줄인 것 */
+    private const TEST_VIEW = [
+        'sessionId' => self::SESSION, 'messages' => [], 'wait' => null, 'ended' => false,
+        'debug' => ['trace' => [['kind' => '시작', 'text' => '「시작 인사」']], 'vars' => ['member_no' => 'M-1'], 'at' => ['flow' => 'f_welcome', 'node' => 'n1'], 'stack' => [], 'toolResults' => []],
+        'turn' => ['input' => null, 'nlu' => null, 'path' => [], 'flows' => ['f_welcome'], 'trace' => []],
+        'context' => ['saved' => ['member_no' => 'M-1'], 'system' => [], 'note' => ''],
+    ];
+
+    public function test_the_bot_test_sends_start_variables_and_test_inputs_and_passes_logs_to_a_signed_in_admin(): void
+    {
+        $this->runtimeAnswers(self::TEST_VIEW, 201);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['vars' => ['member_no' => 'M-1'], 'caller' => '01012345678', 'customerId' => 'C-9', 'startCode' => 'event'])
+            ->assertCreated()
+            ->assertJsonPath('data.turn.flows.0', 'f_welcome')
+            ->assertJsonPath('data.context.saved.member_no', 'M-1')
+            ->assertJsonPath('data.debug.vars.member_no', 'M-1');
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://runtime.test/internal/preview/sessions'
+            && $request['vars'] === ['member_no' => 'M-1'] && $request['caller'] === '01012345678' && $request['customerId'] === 'C-9' && $request['startCode'] === 'event');
+    }
+
+    public function test_logs_and_variables_are_left_out_without_an_admin_login(): void
+    {
+        config(['demo.read_only' => true]);
+        Auth::logout();
+        $this->runtimeAnswers(self::TEST_VIEW, 201);
+        $flow = Flow::factory()->create();
+
+        $data = $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['from' => ''])->assertCreated()->json('data');
+
+        $this->assertArrayNotHasKey('turn', $data);
+        $this->assertArrayNotHasKey('context', $data);
+        $this->assertSame([], $data['debug']['trace']);
+        $this->assertSame([], $data['debug']['vars']);
+        $this->assertSame('f_welcome', $data['debug']['at']['flow'], '지금 노드는 남는다');
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions/".self::SESSION.'/input', ['input' => ['type' => 'text', 'text' => '안녕']])
+            ->assertJsonMissingPath('data.turn')->assertJsonPath('data.debug.trace', []);
+    }
+
+    public function test_closing_the_bot_test_tells_the_runtime_to_drop_the_conversation(): void
+    {
+        $this->runtimeAnswers([], 204);
+        $flow = Flow::factory()->create();
+
+        $this->deleteJson("/api/v1/bots/{$flow->bot_id}/preview/sessions/".self::SESSION)->assertNoContent();
+        $this->deleteJson("/api/v1/bots/{$flow->bot_id}/preview/sessions/not-a-session")->assertNoContent();
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && $request->url() === 'http://runtime.test/internal/preview/sessions/'.self::SESSION
+            && $request->header('X-Internal-Secret') === [self::SECRET]);
+    }
+
+    public function test_the_read_only_demo_may_close_its_bot_test(): void
+    {
+        config(['demo.read_only' => true]);
+        Auth::logout();
+        $this->runtimeAnswers([], 204);
+        $flow = Flow::factory()->create();
+
+        $this->deleteJson("/api/v1/bots/{$flow->bot_id}/preview/sessions/".self::SESSION)->assertNoContent();
+        $this->deleteJson("/api/v1/bots/{$flow->bot_id}/flows/{$flow->flow_key}")->assertForbidden();
     }
 }

@@ -13,6 +13,7 @@ use App\Support\RuntimeClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -36,19 +37,48 @@ class PreviewController extends Controller
 
     public function __construct(private readonly RuntimeClient $runtime) {}
 
-    /** 테스트 대화 시작 — 보낸 초안 흐름(없으면 저장된 초안)으로 스냅샷을 만든다. from 은 시작할 흐름(없으면 시작 인사). */
+    /**
+     * 테스트 대화 시작 — 보낸 초안 흐름(없으면 저장된 초안)으로 스냅샷을 만든다. from 은 시작할 흐름(없으면 시작 인사).
+     * 봇 테스트(흐름 지도 · 편집기 위쪽 막대)는 시작 변수(vars)와 테스트 입력값(caller · customerId · startCode)을 더 보낸다 —
+     * 모양 검사(sys_ 이름 막기 포함)는 대화 실행 서비스가 한다. 새로고침은 이것을 다시 불러 새 대화를 연다.
+     */
     public function start(Request $request, Bot $bot): JsonResponse
     {
         $body = $this->jsonBody($request);
         $snapshot = ReleaseSnapshot::preview($bot, $this->draftFlows($body));
         $from = is_string($body->from ?? null) && $body->from !== '' ? $body->from : null;
+        $test = [];
+        foreach (['vars', 'caller', 'customerId', 'startCode'] as $key) {
+            if (property_exists($body, $key)) {
+                $test[$key] = $body->{$key};
+            }
+        }
 
         return $this->forward('/internal/preview/sessions', [
             'snapshot' => $snapshot,
             'from' => $from,
             'toolResults' => $body->toolResults ?? new \stdClass,
+            ...$test,
             ...$this->fetchFlag(),
-        ]);
+        ], adminOnly: true);
+    }
+
+    /** 봇 테스트 창을 닫았을 때 — 대화 실행 서비스에 대화 끊기를 알린다(이미 지워졌어도 204). */
+    public function close(Bot $bot, string $sessionId): JsonResponse
+    {
+        if (! preg_match(self::SESSION_PATTERN, $sessionId)) {
+            return response()->json(null, 204);
+        }
+        if (! $this->runtime->configured()) {
+            return response()->json(['message' => '대화 실행 서비스의 주소(RUNTIME_URL)가 설정되지 않아 테스트할 수 없습니다.'], 503);
+        }
+        try {
+            $response = $this->runtime->request()->delete($this->runtime->url()."/internal/preview/sessions/{$sessionId}");
+        } catch (ConnectionException) {
+            return response()->json(['message' => '대화 실행 서비스가 응답하지 않습니다. 서비스가 떠 있는지 확인해 주세요.'], 503);
+        }
+
+        return $response->successful() ? response()->json(null, 204) : response()->json(['message' => "대화 실행 서비스가 받지 않았습니다({$response->status()})."], 502);
     }
 
     /** 테스트 대화에 입력 하나. 시험 상황(toolResults)을 바꿨으면 함께 보낸다. */
@@ -63,7 +93,7 @@ class PreviewController extends Controller
             $payload['toolResults'] = $body->toolResults;
         }
 
-        return $this->forward("/internal/preview/sessions/{$sessionId}/input", $payload);
+        return $this->forward("/internal/preview/sessions/{$sessionId}/input", $payload, adminOnly: true);
     }
 
     /** 문장들을 어디로 보낼지 — 의도 테스트, 평가 세트, 빠른 메뉴 확인이 쓴다. */
@@ -217,9 +247,11 @@ class PreviewController extends Controller
     /**
      * 실행 서비스에 넘기고 답을 그대로 돌려준다. 실행 서비스가 거절하면 그 문장을, 닿지 않으면 사람이 읽을 문장을 돌려준다.
      *
+     * adminOnly 인 대화 응답은 로그인한 관리자가 아니면(읽기 전용 데모의 방문자) 실행 기록 · 변수 · 턴 분석을 지우고 넘긴다 — 대화와 지금 노드만 남는다.
+     *
      * @param  array<string, mixed>  $payload
      */
-    private function forward(string $path, array $payload): JsonResponse
+    private function forward(string $path, array $payload, bool $adminOnly = false): JsonResponse
     {
         if (! $this->runtime->configured()) {
             return response()->json(['message' => '대화 실행 서비스의 주소(RUNTIME_URL)가 설정되지 않아 테스트할 수 없습니다.'], 503);
@@ -244,6 +276,27 @@ class PreviewController extends Controller
             ], $status);
         }
 
-        return response()->json(['data' => $response->json()], $response->status());
+        $data = $response->json();
+        if ($adminOnly && ! Auth::check() && is_array($data)) {
+            $data = self::withoutLogs($data);
+        }
+
+        return response()->json(['data' => $data], $response->status());
+    }
+
+    /**
+     * 로그 · 변수를 뺀 대화 응답 — 화면이 같은 모양으로 읽도록 debug 는 빈 값으로 두고 지금 노드(at)만 남긴다.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function withoutLogs(array $data): array
+    {
+        unset($data['turn'], $data['context']);
+        if (isset($data['debug']) && is_array($data['debug'])) {
+            $data['debug'] = ['trace' => [], 'vars' => new \stdClass, 'at' => $data['debug']['at'] ?? null, 'stack' => [], 'toolResults' => new \stdClass];
+        }
+
+        return $data;
     }
 }
