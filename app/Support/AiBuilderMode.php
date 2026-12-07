@@ -60,14 +60,14 @@ final class AiBuilderMode
     /**
      * 지금 상태 — 화면에 보이는 것. 키 원문은 없다.
      *
-     * @return array{mode: string, effective: ?string, effectiveLabel: string, note: string, key: array{saved: bool, last4: ?string, savedAt: ?string, unreadable: bool}, ollama: array{on: bool, model: ?string}}
+     * @return array{mode: string, effective: ?string, effectiveLabel: string, note: string, key: array{saved: bool, last4: ?string, savedAt: ?string, unreadable: bool}, ollama: array{on: bool, model: ?string}, limits: ?array{maxTokensPerCall: int, maxToolRounds: int, maxTotalTokens: int}}
      */
     public function status(): array
     {
         $setting = AiBuilderSetting::current();
         $key = self::key($setting);
         $unreadable = $key === null && $setting->getRawOriginal('anthropic_key') !== null;
-        $ollama = $this->ollama();
+        ['ollama' => $ollama, 'limits' => $limits] = $this->runtimeStatus();
         [$effective, $note] = self::resolve($setting->mode, $key !== null, $ollama['on']);
         if ($unreadable) {
             $note = '저장된 키를 풀 수 없습니다(서버의 앱 키가 바뀐 것 같습니다). 키를 다시 넣어 주세요. '.$note;
@@ -80,6 +80,8 @@ final class AiBuilderMode
             'note' => trim($note),
             'key' => ['saved' => $key !== null, 'last4' => $key !== null ? $setting->key_last4 : null, 'savedAt' => $key !== null ? DisplayTime::short($setting->key_saved_at) : null, 'unreadable' => $unreadable],
             'ollama' => $ollama,
+            // 새 실행에 붙는 한도 — 실행 보기의 limits 와 같은 값. runtime 에 닿지 않으면 null
+            'limits' => $limits,
         ];
     }
 
@@ -101,24 +103,50 @@ final class AiBuilderMode
     }
 
     /**
-     * runtime 에 묻는다 — Ollama 가 켜져 있는지. runtime 이 없거나 답이 없으면 꺼진 것으로 본다
+     * runtime 에 묻는다 — Ollama 가 켜져 있는지와 새 실행의 한도. runtime 이 없거나 답이 없으면 꺼짐 · 한도 null
      *
-     * @return array{on: bool, model: ?string}
+     * @return array{ollama: array{on: bool, model: ?string}, limits: ?array{maxTokensPerCall: int, maxToolRounds: int, maxTotalTokens: int}}
      */
-    private function ollama(): array
+    private function runtimeStatus(): array
     {
+        $none = ['ollama' => ['on' => false, 'model' => null], 'limits' => null];
         if (! $this->runtime->configured()) {
-            return ['on' => false, 'model' => null];
+            return $none;
         }
         try {
             $response = $this->runtime->request(3)->get($this->runtime->url().'/internal/ai-builder/status');
         } catch (ConnectionException) {
-            return ['on' => false, 'model' => null];
+            return $none;
+        }
+        if (! $response->successful()) {
+            return $none;
         }
 
-        return $response->successful()
-            ? ['on' => (bool) $response->json('ollama.on', false), 'model' => is_string($response->json('ollama.model')) ? $response->json('ollama.model') : null]
-            : ['on' => false, 'model' => null];
+        return [
+            'ollama' => ['on' => (bool) $response->json('ollama.on', false), 'model' => is_string($response->json('ollama.model')) ? $response->json('ollama.model') : null],
+            'limits' => self::limits($response->json('limits')),
+        ];
+    }
+
+    /**
+     * runtime 이 준 한도에서 세 값만 — 하나라도 양의 정수가 아니면 null
+     *
+     * @return ?array{maxTokensPerCall: int, maxToolRounds: int, maxTotalTokens: int}
+     */
+    private static function limits(mixed $raw): ?array
+    {
+        if (! is_array($raw)) {
+            return null;
+        }
+        $limits = [];
+        foreach (['maxTokensPerCall', 'maxToolRounds', 'maxTotalTokens'] as $name) {
+            if (! is_int($raw[$name] ?? null) || $raw[$name] < 1) {
+                return null;
+            }
+            $limits[$name] = $raw[$name];
+        }
+
+        return $limits;
     }
 
     /**

@@ -133,6 +133,23 @@
 
 창을 다시 열 때 이어 볼 실행을 찾는다. 200 `{data:[{id, status, waitingFor, prompt, createdAt, updatedAt}]}`(최근 20개, 시각은 ms).
 
+### 2.10 `GET /api/v1/ai-builder/settings` — 모드 · 키 · 한도(봇 밖 경로)
+
+창을 열 때 지금 쓸 모드와 새 실행의 한도를 읽는다. `PUT` 으로 키 · 모드를 바꿔도 같은 모양이 온다.
+
+```json
+{ "data": {
+  "mode": "auto | claude | ollama | mock",
+  "effective": "claude | ollama | mock | null",
+  "effectiveLabel": "…", "note": "…",
+  "key": { "saved": true, "last4": "abcd", "savedAt": "…", "unreadable": false },
+  "ollama": { "on": false, "model": null },
+  "limits": { "maxTokensPerCall": 16000, "maxToolRounds": 40, "maxTotalTokens": 300000 }
+} }
+```
+- `limits` 는 새 실행에 붙는 한도로, 2.2 · 2.3 의 `limits` 와 같은 값이다(runtime `GET /internal/ai-builder/status` 에서 읽음). runtime 에 닿지 않으면 `null`.
+- 키 원문은 어디에도 오지 않는다.
+
 ## 3. api → runtime 내부 경로(화면은 부르지 않음)
 
 `X-Internal-Secret` 은 지금과 같고, Claude 모드일 때만 키를 `X-AI-Key` 머리로 싣는다. 실행 토큰은 runtime 메모리에만 둔다.
@@ -144,6 +161,7 @@
 | `GET /internal/ai-builder/runs/:id?after=` | — | RunView(2.3) |
 | `POST /internal/ai-builder/runs/:id/stop` | — | `{stopping}` |
 | `GET /internal/ai-builder/bots/:botId/runs` | — | 2.9 의 목록 |
+| `GET /internal/ai-builder/status` | — | `{ollama:{on,model}, key:{received,last4}, limits}` — `limits` 는 2.10 의 값 |
 
 - 토큰은 실행이 돌 때만 산다. api 는 시작 · 이어 가기마다 토큰을 새로 발급해 넘기고(`made` · `confirmed_at` 은 이어받음), 도는 중이 아닌 실행을 읽으면 회수한다.
 - 기다리는 실행은 메모리에 남지 않는다. 이어 가기는 저장된 대화(messages)에 관리자 말을 붙여 다시 돈다.

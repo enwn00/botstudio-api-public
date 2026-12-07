@@ -36,10 +36,34 @@ class AiBuilderSettingsApiTest extends TestCase
         parent::tearDown();
     }
 
-    private function runtimeAt(bool $ollamaOn): void
+    private const LIMITS = ['maxTokensPerCall' => 16000, 'maxToolRounds' => 40, 'maxTotalTokens' => 300000];
+
+    /** @param array<string, mixed>|null $limits */
+    private function runtimeAt(bool $ollamaOn, ?array $limits = self::LIMITS): void
     {
         config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => 'example-secret']);
-        Http::fake(['runtime.test/internal/ai-builder/status' => Http::response(['ollama' => ['on' => $ollamaOn, 'model' => 'qwen3:8b']])]);
+        Http::fake(['runtime.test/internal/ai-builder/status' => Http::response(['ollama' => ['on' => $ollamaOn, 'model' => 'qwen3:8b'], 'limits' => $limits])]);
+    }
+
+    public function test_settings_show_the_run_limits_from_the_runtime(): void
+    {
+        $this->runtimeAt(true);
+        $this->getJson('/api/v1/ai-builder/settings')->assertOk()->assertJsonPath('data.limits', self::LIMITS);
+    }
+
+    public function test_limits_in_a_wrong_shape_are_not_passed_on(): void
+    {
+        $this->runtimeAt(true, ['maxTokensPerCall' => '16000', 'maxToolRounds' => 40, 'maxTotalTokens' => 300000]);
+        $this->getJson('/api/v1/ai-builder/settings')->assertOk()->assertJsonPath('data.limits', null);
+    }
+
+    public function test_limits_are_null_when_the_runtime_is_out_of_reach(): void
+    {
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => 'example-secret']);
+        Http::fake(['runtime.test/*' => Http::response('', 503)]);
+        $this->getJson('/api/v1/ai-builder/settings')->assertOk()
+            ->assertJsonPath('data.limits', null)
+            ->assertJsonPath('data.ollama.on', false);
     }
 
     public function test_a_key_is_stored_encrypted_and_only_its_last_four_go_out(): void
