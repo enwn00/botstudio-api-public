@@ -132,4 +132,24 @@ class SettingsApiTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['settings' => $message]);
         $this->assertNull($bot->fresh()->settings);
     }
+
+    public function test_handoff_message_is_saved_kept_and_sent_only_when_set(): void
+    {
+        $bot = Bot::factory()->create();
+        $url = "/api/v1/bots/{$bot->id}";
+        $this->getJson('/api/v1/bots')->assertJsonPath('data.0.settings.handoff.message', '');
+
+        $this->patchJson($url, ['settings' => ['handoff' => ['message' => str_repeat('가', 301)]]])->assertStatus(422)->assertJsonValidationErrors('settings');
+        $this->patchJson($url, ['settings' => ['handoff' => ['message' => '  담당 매니저에게 이어 드릴게요.  ']]])->assertOk()
+            ->assertJsonPath('data.settings.handoff.message', '담당 매니저에게 이어 드릴게요.');
+        $latest = fn (): object => BotRelease::query()->where('bot_id', $bot->id)->orderByDesc('number')->firstOrFail()->snapshot;
+        $this->assertSame('담당 매니저에게 이어 드릴게요.', $latest()->handoff->message);
+
+        // 스킨만 저장하는 화면이 상담사 연결 문구를 지우지 않는다
+        $this->patchJson($url, ['settings' => ['skin' => ['brand' => '#0F7B5F']]])->assertOk()->assertJsonPath('data.settings.handoff.message', '담당 매니저에게 이어 드릴게요.');
+
+        // 비우면 릴리스에서 빠진다(실행 서비스가 일반 문구를 씀)
+        $this->patchJson($url, ['settings' => ['handoff' => ['message' => '']]])->assertOk();
+        $this->assertObjectNotHasProperty('handoff', $latest());
+    }
 }

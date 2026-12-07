@@ -135,6 +135,10 @@ class BotController extends Controller
                 $this->failIfAny('settings', $sealed['errors']);
                 $next['tools'] = $sealed['tools'];
             }
+            // 상담사 연결 문구도 보내지 않았으면 저장된 것을 둔다(스킨 · 인트로만 저장하는 화면이 지우지 않게)
+            if (! array_key_exists('handoff', $next) && is_array($bot->settings['handoff'] ?? null)) {
+                $next['handoff'] = $bot->settings['handoff'];
+            }
             // 로고는 올리기 · 지우기 API 로만 바뀐다 — 보낸 스킨에 있어도 버리고 서버의 것을 둔다
             $bot->settings = BotLogoImage::keep($next, $bot->settings);
         }
@@ -256,7 +260,7 @@ class BotController extends Controller
     /**
      * 챗봇 페이지 설정(스킨 · 인트로)을 검사해서 저장할 배열로 만든다. 보내지 않았으면 null(기본값 사용).
      *
-     * @return array{skin?: array<string, mixed>, intro?: array<string, mixed>, tools?: list<array<string, mixed>>}|null
+     * @return array{skin?: array<string, mixed>, intro?: array<string, mixed>, tools?: list<array<string, mixed>>, handoff?: array{message: string}}|null
      */
     private function settingsFrom(object $body): ?array
     {
@@ -269,7 +273,10 @@ class BotController extends Controller
         $settings = $this->toArray($body->settings);
         $this->failIfAny('settings', BotSettings::errors($settings));
 
-        $settings = array_intersect_key($settings, ['skin' => true, 'intro' => true, 'tools' => true]);
+        $settings = array_intersect_key($settings, ['skin' => true, 'intro' => true, 'tools' => true, 'handoff' => true]);
+        if (array_key_exists('handoff', $settings)) {
+            $settings['handoff'] = ['message' => trim((string) ($settings['handoff']['message'] ?? ''))];
+        }
         if (array_key_exists('tools', $settings)) {
             $settings['tools'] = BotSettings::normalizeTools(is_array($settings['tools']) ? $settings['tools'] : []);
         }

@@ -213,4 +213,21 @@ class NluApiTest extends TestCase
 
         $response->assertOk()->assertJsonPath('data.0.nlu.ok', 0.6)->assertJsonPath('data.0.nlu.ask', 0.4);
     }
+
+    public function test_refuse_mark_is_kept_only_when_on_and_needs_an_answer(): void
+    {
+        $bot = Bot::factory()->create(['intents' => [self::intent('답하지 않는 말', [['text' => '주식 추천해 줘', 'trained' => true]], [], '그건 안내할 수 없어요.')]]);
+        $url = "/api/v1/bots/{$bot->id}";
+        $refuse = [...self::intent('답하지 않는 말', [['text' => '주식 추천해 줘', 'trained' => true]], [], '그건 안내할 수 없어요.'), 'refuse' => true];
+
+        $this->patchJson($url, ['intents' => [[...$refuse, 'answer' => '']]])->assertStatus(422)->assertJsonValidationErrors('intents');
+        $this->patchJson($url, ['intents' => [$refuse]])->assertOk()->assertJsonPath('data.intents.0.refuse', true);
+        $this->assertTrue($bot->fresh()->intents[0]['refuse']);
+        app(ReleasePublisher::class)->sync($bot->fresh(), 'test');
+        $this->assertTrue($this->releasedSnapshot($bot)->intents[0]->refuse);
+
+        // 끄면(거짓 · 빠짐) 칸 자체를 두지 않는다 — 옛 인텐트와 같은 모양
+        $this->patchJson($url, ['intents' => [[...$refuse, 'refuse' => false]]])->assertOk()->assertJsonMissingPath('data.intents.0.refuse');
+        $this->assertArrayNotHasKey('refuse', $bot->fresh()->intents[0]);
+    }
 }

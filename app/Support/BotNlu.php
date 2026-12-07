@@ -114,7 +114,7 @@ final class BotNlu
      *
      * @param  list<mixed>  $intents  화면이 보낸 인텐트
      * @param  list<mixed>  $stored  지금 저장된 인텐트
-     * @return list<array{name: string, desc: string, examples: list<array{text: string, trained: bool}>, slots: list<array{name: string, entity: string}>, answer: string}>
+     * @return list<array{name: string, desc: string, examples: list<array{text: string, trained: bool}>, slots: list<array{name: string, entity: string}>, answer: string, refuse?: true}>
      */
     public static function normalizeIntents(array $intents, array $stored = []): array
     {
@@ -148,6 +148,8 @@ final class BotNlu
                 'examples' => array_map(fn (string $text): array => ['text' => $text, 'trained' => isset($trained[$name][$text])], array_map('strval', array_keys($texts))),
                 'slots' => array_values($slots),
                 'answer' => trim((string) ($intent['answer'] ?? '')),
+                // 거절 · 범위 밖 인텐트(고칠목록 E-2) — 켤 때만 둔다(옛 인텐트 · 릴리스 모양은 그대로)
+                ...(($intent['refuse'] ?? false) === true ? ['refuse' => true] : []),
             ];
         }, $intents));
     }
@@ -156,7 +158,7 @@ final class BotNlu
      * 저장된 인텐트를 읽을 때 쓴다 — 빠진 칸을 기본값으로 채운다.
      *
      * @param  list<mixed>  $stored
-     * @return list<array{name: string, desc: string, examples: list<array{text: string, trained: bool}>, slots: list<array{name: string, entity: string}>, answer: string}>
+     * @return list<array{name: string, desc: string, examples: list<array{text: string, trained: bool}>, slots: list<array{name: string, entity: string}>, answer: string, refuse?: true}>
      */
     public static function fromStored(array $stored): array
     {
@@ -173,12 +175,13 @@ final class BotNlu
                 'examples' => array_values($examples),
                 'slots' => array_values(array_filter(is_array($intent['slots'] ?? null) ? $intent['slots'] : [], 'is_array')),
                 'answer' => (string) ($intent['answer'] ?? ''),
+                ...(($intent['refuse'] ?? false) === true ? ['refuse' => true] : []),
             ];
         }, $stored));
     }
 
     /**
-     * @param  list<array{name: string, examples: list<array{text: string, trained: bool}>, slots: list<array{name: string, entity: string}>, answer: string}>  $intents
+     * @param  list<array{name: string, examples: list<array{text: string, trained: bool}>, slots: list<array{name: string, entity: string}>, answer: string, refuse?: true}>  $intents
      * @param  list<array{id: string}>  $entities
      * @return list<string>
      */
@@ -217,6 +220,9 @@ final class BotNlu
                     $errors[] = "「{$name}」의 슬롯 「{$slot['name']}」: 없는 엔터티({$slot['entity']})를 가리킵니다.";
                 }
             }
+            if (isset($intent['refuse']) && trim($intent['answer']) === '') {
+                $errors[] = "「{$name}」: 거절로 표시한 인텐트에는 간편 답변(거절할 때 할 말)을 넣어 주세요.";
+            }
             if (mb_strlen($intent['answer']) > 500) {
                 $errors[] = "「{$name}」: 간편 답변은 500자까지 넣을 수 있습니다.";
             }
@@ -243,7 +249,7 @@ final class BotNlu
      * 챗봇 페이지에 내보낼 인텐트 — 학습된 예시만 남긴다.
      *
      * @param  list<mixed>  $stored
-     * @return list<array{name: string, examples: list<array{text: string, trained: bool}>, slots: list<array<string, mixed>>, answer: string}>
+     * @return list<array{name: string, examples: list<array{text: string, trained: bool}>, slots: list<array<string, mixed>>, answer: string, refuse?: true}>
      */
     public static function forChat(array $stored): array
     {
@@ -252,6 +258,7 @@ final class BotNlu
             'examples' => array_values(array_filter($intent['examples'], fn (array $example): bool => $example['trained'])),
             'slots' => $intent['slots'],
             'answer' => $intent['answer'],
+            ...(isset($intent['refuse']) ? ['refuse' => true] : []),
         ], self::fromStored($stored));
     }
 

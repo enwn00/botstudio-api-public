@@ -31,7 +31,7 @@ parameters:
 			path: app/Http/Controllers/Api/BotController.php
 
 		-
-			message: '#^Property App\\Models\\Bot\:\:\$intents \(string\) does not accept list\<array\<string, list\<array\<string, bool\|string\>\>\|string\>\>\.$#'
+			message: '#^Property App\\Models\\Bot\:\:\$intents \(string\) does not accept list\<array\<string, list\<array\<string, bool\|string\>\>\|string\|true\>\>\.$#'
 			identifier: assign.propertyType
 			count: 1
 			path: app/Http/Controllers/Api/BotController.php
@@ -169,13 +169,13 @@ parameters:
 			path: app/Support/BotNlu.php
 
 		-
-			message: '#^Parameter \#1 \$array \(list\<array\{name\: string, desc\: string, examples\: list\<array\{text\: non\-empty\-string, trained\: bool\}\>, slots\: list\<array\{name\: string, entity\: string\}\>, answer\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			message: '#^Parameter \#1 \$array \(list\<array\{name\: string, desc\: string, examples\: list\<array\{text\: non\-empty\-string, trained\: bool\}\>, slots\: list\<array\{name\: string, entity\: string\}\>, answer\: string, refuse\?\: true\}\>\) of array_values is already a list, call has no effect\.$#'
 			identifier: arrayValues.list
 			count: 1
 			path: app/Support/BotNlu.php
 
 		-
-			message: '#^Parameter \#1 \$array \(list\<array\{name\: string, desc\: string, examples\: list\<array\{text\: string, trained\: bool\}\>, slots\: list\<array\<mixed, mixed\>\>, answer\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			message: '#^Parameter \#1 \$array \(list\<array\{name\: string, desc\: string, examples\: list\<array\{text\: string, trained\: bool\}\>, slots\: list\<array\<mixed, mixed\>\>, answer\: string, refuse\?\: true\}\>\) of array_values is already a list, call has no effect\.$#'
 			identifier: arrayValues.list
 			count: 1
 			path: app/Support/BotNlu.php

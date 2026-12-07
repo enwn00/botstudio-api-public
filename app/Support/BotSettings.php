@@ -49,6 +49,8 @@ class BotSettings
                 'placeholder' => '궁금하신 내용을 입력해 주세요',
             ],
             'tools' => [],
+            // 상담사 연결 문구(고칠목록 E-7) — 상담사 연결 노드의 안내 문구가 비어 있을 때 쓴다. 비면 실행 서비스의 일반 문구
+            'handoff' => ['message' => ''],
             'intro' => [
                 'use' => true,
                 'greeting' => "안녕하세요.\n{$botName}\n상담 챗봇이에요.",
@@ -62,7 +64,7 @@ class BotSettings
 
     /**
      * @param  array<string, mixed>|null  $saved
-     * @return array{skin: array<string, mixed>, intro: array<string, mixed>, tools: list<array<string, mixed>>}
+     * @return array{skin: array<string, mixed>, intro: array<string, mixed>, tools: list<array<string, mixed>>, handoff: array{message: string}}
      */
     public static function merged(string $botName, ?array $saved): array
     {
@@ -78,6 +80,7 @@ class BotSettings
             'skin' => array_merge($base['skin'], is_array($saved['skin'] ?? null) ? $saved['skin'] : []),
             'intro' => $intro,
             'tools' => self::normalizeTools(is_array($saved['tools'] ?? null) ? $saved['tools'] : []),
+            'handoff' => ['message' => is_string($saved['handoff']['message'] ?? null) ? trim($saved['handoff']['message']) : ''],
         ];
     }
 
@@ -123,6 +126,15 @@ class BotSettings
 
         if (array_key_exists('tools', $settings)) {
             $errors = [...$errors, ...self::toolErrors($settings['tools'])];
+        }
+
+        if (array_key_exists('handoff', $settings)) {
+            $handoff = $settings['handoff'];
+            if (! is_array($handoff) || (array_key_exists('message', $handoff) && ! is_string($handoff['message']))) {
+                $errors[] = '상담사 연결 문구 설정의 모양이 맞지 않습니다.';
+            } elseif (mb_strlen(trim((string) ($handoff['message'] ?? ''))) > 300) {
+                $errors[] = '상담사 연결 문구는 300자까지 넣을 수 있습니다.';
+            }
         }
 
         return $errors;

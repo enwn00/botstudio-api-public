@@ -29,12 +29,15 @@ final class ReleaseSnapshot
             'skin' => self::skinWithLogo($bot, $settings['skin']),
             'intro' => $settings['intro'],
             'tools' => $settings['tools'],
+            // 상담사 연결 문구 — 넣었을 때만 싣는다(없는 봇은 예전 릴리스와 내용이 같아 새 릴리스가 생기지 않는다)
+            ...($settings['handoff']['message'] === '' ? [] : ['handoff' => ['message' => $settings['handoff']['message']]]),
             'nlu' => ['ok' => $nlu['ok'], 'ask' => $nlu['ask']],
             'intents' => array_map(fn (array $intent): array => [
                 'name' => $intent['name'],
                 'examples' => array_column($intent['examples'], 'text'),
                 'slots' => $intent['slots'],
                 'answer' => $intent['answer'],
+                ...(isset($intent['refuse']) ? ['refuse' => true] : []),
             ], BotNlu::forChat($bot->intents ?? [])),
             'entities' => BotNlu::normalizeEntities($bot->entities ?? []),
             'flows' => $bot->flows
@@ -89,6 +92,7 @@ final class ReleaseSnapshot
                 'examples' => array_column($intent['examples'], 'text'),
                 'slots' => $intent['slots'],
                 'answer' => $intent['answer'],
+                ...(isset($intent['refuse']) ? ['refuse' => true] : []),
             ], BotNlu::fromStored($bot->intents ?? []));
         }
         $flows = $draftFlows ?? $bot->flows->map(fn (Flow $flow): array => [

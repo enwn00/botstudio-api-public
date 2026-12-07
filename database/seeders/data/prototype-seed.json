@@ -4011,7 +4011,7 @@
               "type": "handoff",
               "title": "상담사 연결",
               "cfg": {
-                "message": "상담사에게 연결할게요. 확인된 회원이면 회원번호를 함께 넘겨 드려요.",
+                "message": "",
                 "pass": [
                   "member_no"
                 ]
@@ -4064,7 +4064,7 @@
                 "type": "handoff",
                 "title": "상담사 연결",
                 "cfg": {
-                  "message": "상담사에게 연결할게요. 확인된 회원이면 회원번호를 함께 넘겨 드려요.",
+                  "message": "",
                   "pass": [
                     "member_no"
                   ]
@@ -5264,6 +5264,9 @@
             "icon": "headset"
           }
         ]
+      },
+      "handoff": {
+        "message": "상담사에게 연결할게요. 확인된 회원이면 회원번호를 함께 넘겨 드려요."
       }
     },
     "entities": [
