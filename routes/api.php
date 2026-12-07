@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\AiAgentController;
+use App\Http\Controllers\Api\AiBuilderRunController;
 use App\Http\Controllers\Api\AiBuilderSettingsController;
 use App\Http\Controllers\Api\AiDraftController;
 use App\Http\Controllers\Api\AuthController;
@@ -17,6 +19,11 @@ use App\Http\Controllers\Api\MetricsController;
 use App\Http\Controllers\Api\PreviewController;
 use App\Http\Controllers\Api\RegressionController;
 use App\Http\Controllers\Api\ReleaseController;
+use App\Http\Middleware\AuthenticateAiAgent;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -36,6 +43,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/ai-builder/settings', [AiBuilderSettingsController::class, 'show']);
         Route::put('/ai-builder/settings', [AiBuilderSettingsController::class, 'update']);
         Route::delete('/ai-builder/key', [AiBuilderSettingsController::class, 'destroyKey']);
+        // AI 봇 만들기 실행 — 시작하면 실행 하나에만 쓰는 토큰을 발급해 대화 실행 서비스에 맡긴다
+        Route::post('/bots/{bot}/ai-builder/runs', [AiBuilderRunController::class, 'store']);
+        Route::get('/bots/{bot}/ai-builder/runs/{runId}', [AiBuilderRunController::class, 'show']);
+        Route::post('/bots/{bot}/ai-builder/runs/{runId}/stop', [AiBuilderRunController::class, 'stop']);
         // 평가 세트 실행 — 저장된 평가 문장을 서버에서 돌려 정답률과 틀린 문장을 돌려준다
         Route::post('/bots/{bot}/evals/run', [EvalController::class, 'run']);
         Route::get('/bots/{bot}/logo', [BotLogoController::class, 'show']);
@@ -100,4 +111,25 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/demo/reset', [DemoController::class, 'plan']);
         Route::post('/demo/reset', [DemoController::class, 'reset']);
     });
+
+    // AI 봇 만들기의 도구 경로 — 대화 실행 서비스가 실행 하나에만 쓰는 토큰(X-AI-Agent-Token)으로만 부른다(AIB-26).
+    // 서비스끼리의 호출이라 쿠키 · 세션 · 요청 위조 방지를 걸지 않는다. 공개 · 학습 · 삭제 · 설정 경로는 여기에 없다
+    Route::prefix('/ai-agent/bots/{bot}')
+        ->middleware(AuthenticateAiAgent::class)
+        ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, PreventRequestForgery::class])
+        ->group(function (): void {
+            Route::get('/', [AiAgentController::class, 'show']);
+            Route::post('/entities', [AiAgentController::class, 'addEntities']);
+            Route::post('/intents', [AiAgentController::class, 'addIntents']);
+            Route::post('/flows', [AiAgentController::class, 'storeFlow']);
+            Route::put('/flows/{flowKey}', [AiAgentController::class, 'updateFlow']);
+            Route::post('/knowledge', [AiAgentController::class, 'storeDoc']);
+            Route::put('/knowledge/{docKey}', [AiAgentController::class, 'updateDoc']);
+            Route::post('/evals', [AiAgentController::class, 'addEvals']);
+            Route::post('/evals/run', [AiAgentController::class, 'runEvals']);
+            Route::post('/preview/sessions', [PreviewController::class, 'start']);
+            Route::post('/preview/sessions/{sessionId}/input', [PreviewController::class, 'input']);
+            Route::delete('/preview/sessions/{sessionId}', [PreviewController::class, 'close']);
+            Route::post('/preview/classify', [PreviewController::class, 'classify']);
+        });
 });
