@@ -56,6 +56,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/bots/{bot}/knowledge', [KnowledgeController::class, 'index']);
         Route::post('/bots/{bot}/knowledge', [KnowledgeController::class, 'store']);
         Route::post('/bots/{bot}/knowledge/upload', [KnowledgeController::class, 'upload']);
+        Route::post('/bots/{bot}/knowledge/url', [KnowledgeController::class, 'importUrl']);
+        Route::post('/bots/{bot}/knowledge/{docKey}/refetch', [KnowledgeController::class, 'refetch']);
         Route::put('/bots/{bot}/knowledge/{docKey}', [KnowledgeController::class, 'update']);
         Route::delete('/bots/{bot}/knowledge/{docKey}', [KnowledgeController::class, 'destroy']);
         Route::post('/bots/{bot}/knowledge/{docKey}/publish', [KnowledgeController::class, 'publish']);
