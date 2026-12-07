@@ -2,12 +2,15 @@
 
 use App\Http\Middleware\BlockWritesInReadOnlyDemo;
 use App\Http\Middleware\RequireAdminLogin;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Validation\ValidationException;
@@ -46,6 +49,20 @@ return Application::configure(basePath: dirname(__DIR__))
             return $exception->getStatusCode() === 419 && $request->is('api/*')
                 ? response()->json(['message' => '요청을 확인할 수 없습니다. 화면을 새로 고친 뒤 다시 해 주세요.'], 419)
                 : null;
+        });
+        // DB 가 끊기거나 쿼리가 실패해도 응답에는 원문(SQL · 접속 주소 · 세션 id)을 싣지 않는다 — 개발 설정(APP_DEBUG)이어도 같다. 원문은 기록에만 남는다
+        $exceptions->render(function (QueryException|PDOException $exception, Request $request) {
+            return $request->is('api/*') ? response()->json(['message' => '데이터베이스에 잠시 닿지 않습니다. 잠시 뒤 다시 해 주세요.'], 503) : null;
+        });
+        // 로그인 · 인증 응답은 어떤 오류여도 원문을 싣지 않는다(로그인 화면이 message 를 그대로 보여 준다)
+        $exceptions->render(function (Throwable $exception, Request $request) {
+            $handled = $exception instanceof HttpExceptionInterface || $exception instanceof HttpResponseException
+                || $exception instanceof ValidationException || $exception instanceof AuthenticationException;
+            if (! $request->is('api/v1/auth/*') || $handled) {
+                return null;
+            }
+
+            return response()->json(['message' => '로그인을 처리하지 못했습니다. 잠시 뒤 다시 해 주세요.'], 500);
         });
         $exceptions->render(function (ValidationException $exception, Request $request) {
             if (! $request->is('api/*')) {

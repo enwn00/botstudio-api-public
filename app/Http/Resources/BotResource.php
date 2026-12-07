@@ -37,6 +37,9 @@ class BotResource extends JsonResource
             'entities' => BotNlu::normalizeEntities($this->entities ?? []),
             'nlu' => ['ok' => $nlu['ok'], 'ask' => $nlu['ask'], 'trainedAt' => DisplayTime::short($nlu['trainedAt'] === null ? null : Carbon::parse($nlu['trainedAt']))],
             'contexts' => $this->contexts ?? [],
+            // 인텐트 · 엔터티 · 변수 저장 충돌 막기의 판 — 저장할 때 nluBaseRev · contextsBaseRev 로 돌려보낸다
+            'nluRev' => self::nluRevOf($this->resource),
+            'contextsRev' => self::contextsRevOf($this->resource),
             'evals' => $this->evals ?? [],
             'settings' => $this->settingsWithLogoUrl(),
             // 스킨 · 인트로 저장 충돌 막기의 판 — 설정을 저장할 때 settingsBaseRev 로 돌려보낸다
@@ -65,6 +68,18 @@ class BotResource extends JsonResource
         }
 
         return $settings;
+    }
+
+    /** 인텐트 · 엔터티(저장된 그대로 — 학습 표시 포함)의 판 */
+    public static function nluRevOf(Bot $bot): string
+    {
+        return SaveRevision::of($bot->intents ?? [], $bot->entities ?? []);
+    }
+
+    /** 변수 목록의 판 */
+    public static function contextsRevOf(Bot $bot): string
+    {
+        return SaveRevision::of($bot->contexts ?? []);
     }
 
     /** 스킨 · 인트로(도구 포함, 저장된 그대로)의 판 */

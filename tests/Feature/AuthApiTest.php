@@ -3,7 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use PDOException;
+use RuntimeException;
 use Tests\TestCase;
 
 class AuthApiTest extends TestCase
@@ -17,6 +22,28 @@ class AuthApiTest extends TestCase
     private function admin(): User
     {
         return User::factory()->create(['email' => 'admin@example.test', 'name' => '관리자', 'password' => self::PASSWORD]);
+    }
+
+    public function test_a_database_failure_during_login_never_shows_the_raw_error_even_in_debug(): void
+    {
+        config(['app.debug' => true]);
+        DB::beforeExecuting(function (string $query): void {
+            throw new QueryException('mysql', 'select * from sessions where id = ?', ['abc123session'], new PDOException('SQLSTATE[HY000] [2002] Connection refused (Host: mysql)'));
+        });
+
+        $response = $this->postJson('/api/v1/auth/login', ['email' => 'admin@example.test', 'password' => self::PASSWORD]);
+        $response->assertStatus(503)->assertExactJson(['message' => '데이터베이스에 잠시 닿지 않습니다. 잠시 뒤 다시 해 주세요.']);
+        $this->assertStringNotContainsString('SQLSTATE', $response->getContent());
+        $this->assertStringNotContainsString('abc123session', $response->getContent());
+    }
+
+    public function test_any_other_failure_in_auth_answers_without_its_message(): void
+    {
+        config(['app.debug' => true]);
+        RateLimiter::shouldReceive('tooManyAttempts')->andThrow(new RuntimeException('secret internal detail'));
+
+        $response = $this->postJson('/api/v1/auth/login', ['email' => 'admin@example.test', 'password' => self::PASSWORD]);
+        $response->assertStatus(500)->assertExactJson(['message' => '로그인을 처리하지 못했습니다. 잠시 뒤 다시 해 주세요.']);
     }
 
     public function test_admin_api_requires_login(): void

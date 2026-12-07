@@ -95,6 +95,13 @@ class BotController extends Controller
     public function update(Request $request, Bot $bot, ReleasePublisher $releases): BotResource
     {
         $body = $this->jsonBody($request);
+        // 저장 충돌 막기 — 인텐트 · 엔터티는 nluBaseRev, 변수는 contextsBaseRev 로 불러온 판을 보낸다(다르면 409, 안 보내면 묻지 않고 저장)
+        if (property_exists($body, 'nluBaseRev')) {
+            SaveRevision::guard((object) ['baseRev' => $body->nluBaseRev], BotResource::nluRevOf($bot));
+        }
+        if (property_exists($body, 'contextsBaseRev')) {
+            SaveRevision::guard((object) ['baseRev' => $body->contextsBaseRev], BotResource::contextsRevOf($bot));
+        }
         if (isset($body->name)) {
             $name = trim($this->textField($body, 'name'));
             if ($name === '' || mb_strlen($name) > 80) {
