@@ -16,8 +16,9 @@ if [ "${APP_DEBUG:-false}" = "true" ] || [ "${APP_ENV:-production}" != "producti
   exit 1
 fi
 
-# 웹 요청을 처리하는 사용자(www-data)로 실행해, 만든 파일의 주인이 어긋나지 않게 한다
-run() { runuser -u www-data -- "$@"; }
+# 웹 요청을 처리하는 사용자(www-data)로 실행해, 만든 파일의 주인이 어긋나지 않게 한다.
+# 운영 이미지는 처음부터 www-data 로 뜨므로 그대로 실행하고, root 로 띄웠을 때만 사용자를 바꾼다
+run() { if [ "$(id -u)" = 0 ]; then runuser -u www-data -- "$@"; else "$@"; fi; }
 
 if [ "${DEMO_READ_ONLY:-false}" = "true" ]; then
   # 읽기 전용 데모 인스턴스 — 같은 DB 를 보기만 한다. DB 를 바꾸는 시작 준비는 본래 인스턴스(api)가 하므로 여기서는 하지 않는다
