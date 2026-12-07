@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\KnowledgeController;
 use App\Http\Controllers\Api\MetricsController;
 use App\Http\Controllers\Api\PreviewController;
+use App\Http\Controllers\Api\RegressionController;
 use App\Http\Controllers\Api\ReleaseController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +40,12 @@ Route::prefix('v1')->group(function (): void {
         Route::put('/bots/{bot}/flows/{flowKey}', [FlowController::class, 'update']);
         Route::delete('/bots/{bot}/flows/{flowKey}', [FlowController::class, 'destroy']);
         Route::post('/bots/{bot}/flows/{flowKey}/publish', [FlowController::class, 'publish']);
+
+        // 대화 단위 회귀 시험 — 봇 테스트에서 저장한 대화. 다시 돌려 견주는 일은 관리자 화면이 미리보기로 한다
+        Route::get('/bots/{bot}/regressions', [RegressionController::class, 'index']);
+        Route::post('/bots/{bot}/regressions', [RegressionController::class, 'store']);
+        Route::put('/bots/{bot}/regressions/{id}', [RegressionController::class, 'update'])->whereNumber('id');
+        Route::delete('/bots/{bot}/regressions/{id}', [RegressionController::class, 'destroy'])->whereNumber('id');
 
         // 지식 문서 — 초안을 고치고 [공개]하면 조각으로 나뉘어 릴리스에 실린다
         Route::get('/bots/{bot}/knowledge', [KnowledgeController::class, 'index']);
