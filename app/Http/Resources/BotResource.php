@@ -6,6 +6,7 @@ use App\Models\Bot;
 use App\Support\BotNlu;
 use App\Support\BotSettings;
 use App\Support\DisplayTime;
+use App\Support\SaveRevision;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
@@ -37,6 +38,8 @@ class BotResource extends JsonResource
             'contexts' => $this->contexts ?? [],
             'evals' => $this->evals ?? [],
             'settings' => BotSettings::merged($this->name, $this->settings),
+            // 스킨 · 인트로 저장 충돌 막기의 판 — 설정을 저장할 때 settingsBaseRev 로 돌려보낸다
+            'settingsRev' => self::settingsRevOf($this->resource),
             'flows' => FlowResource::collection($this->flows),
             'history' => $this->publishes->map(fn ($publish): array => [
                 'flow' => $publish->flow_name,
@@ -45,5 +48,11 @@ class BotResource extends JsonResource
                 'memo' => $publish->memo,
             ])->values()->all(),
         ];
+    }
+
+    /** 스킨 · 인트로(도구 포함, 저장된 그대로)의 판 */
+    public static function settingsRevOf(Bot $bot): string
+    {
+        return SaveRevision::of($bot->settings);
     }
 }

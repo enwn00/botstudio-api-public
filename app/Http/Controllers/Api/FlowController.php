@@ -12,6 +12,7 @@ use App\Support\BotNlu;
 use App\Support\DisplayTime;
 use App\Support\GraphValidator;
 use App\Support\ReleasePublisher;
+use App\Support\SaveRevision;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,7 @@ class FlowController extends Controller
     {
         $flow = $this->findFlow($bot, $flowKey);
         $body = $this->jsonBody($request);
+        SaveRevision::guard($body, FlowResource::revOf($flow));
         if (property_exists($body, 'name')) {
             $flow->name = $this->validName($this->textField($body, 'name'));
         }
@@ -121,6 +123,7 @@ class FlowController extends Controller
             $flow->graph = $graph;
             $flow->live_graph = $graph;
             $flow->live_version = $version;
+            $flow->live_name = $flow->name;
             $flow->live_at = now();
             $flow->save();
 

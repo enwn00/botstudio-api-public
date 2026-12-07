@@ -12,6 +12,7 @@ use App\Support\BotSettings;
 use App\Support\ChoiceRules;
 use App\Support\GraphValidator;
 use App\Support\ReleasePublisher;
+use App\Support\SaveRevision;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -106,6 +107,9 @@ class BotController extends Controller
         }
         $this->applyNlu($bot, $body);
         if (property_exists($body, 'settings')) {
+            if (property_exists($body, 'settingsBaseRev')) {
+                SaveRevision::guard((object) ['baseRev' => $body->settingsBaseRev], BotResource::settingsRevOf($bot));
+            }
             $next = $this->settingsFrom($body) ?? [];
             // 스킨 · 인트로만 저장할 때 등록 API 도구가 지워지지 않게(도구는 API 도구 화면에서 따로 저장한다)
             if (! array_key_exists('tools', $next) && is_array($bot->settings['tools'] ?? null)) {

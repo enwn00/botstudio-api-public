@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\KnowledgeDoc;
 use App\Support\DisplayTime;
 use App\Support\KnowledgeChunker;
+use App\Support\SaveRevision;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -34,6 +35,12 @@ class KnowledgeDocResource extends JsonResource
                 'chunks' => count(KnowledgeChunker::chunks($this->doc_key, (string) $this->live_title, (string) $this->live_body)),
             ] : null,
             'updated' => DisplayTime::short($this->updated_at),
+            'rev' => self::revOf($this->resource),
         ];
+    }
+
+    public static function revOf(KnowledgeDoc $doc): string
+    {
+        return SaveRevision::of($doc->title, $doc->body);
     }
 }

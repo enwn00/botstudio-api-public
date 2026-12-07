@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Flow;
 use App\Support\DisplayTime;
+use App\Support\SaveRevision;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -33,6 +34,13 @@ class FlowResource extends JsonResource
                 'at' => DisplayTime::short($this->live_at),
             ],
             'updated' => DisplayTime::short($this->updated_at),
+            // 저장 충돌 막기의 판(SaveRevision) — 저장할 때 baseRev 로 돌려보낸다
+            'rev' => self::revOf($this->resource),
         ];
+    }
+
+    public static function revOf(Flow $flow): string
+    {
+        return SaveRevision::of($flow->name, $flow->graph);
     }
 }
