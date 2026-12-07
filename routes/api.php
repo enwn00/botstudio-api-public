@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AiAgentController;
+use App\Http\Controllers\Api\AiBuilderMaterialController;
 use App\Http\Controllers\Api\AiBuilderRunController;
 use App\Http\Controllers\Api\AiBuilderSettingsController;
 use App\Http\Controllers\Api\AiDraftController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Api\PreviewController;
 use App\Http\Controllers\Api\RegressionController;
 use App\Http\Controllers\Api\ReleaseController;
 use App\Http\Middleware\AuthenticateAiAgent;
+use App\Http\Middleware\RequireAiAgentConfirmed;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -44,8 +46,12 @@ Route::prefix('v1')->group(function (): void {
         Route::put('/ai-builder/settings', [AiBuilderSettingsController::class, 'update']);
         Route::delete('/ai-builder/key', [AiBuilderSettingsController::class, 'destroyKey']);
         // AI 봇 만들기 실행 — 시작하면 실행 하나에만 쓰는 토큰을 발급해 대화 실행 서비스에 맡긴다
+        Route::post('/bots/{bot}/ai-builder/materials', [AiBuilderMaterialController::class, 'store']);
+        Route::get('/bots/{bot}/ai-builder/runs', [AiBuilderRunController::class, 'index']);
         Route::post('/bots/{bot}/ai-builder/runs', [AiBuilderRunController::class, 'store']);
         Route::get('/bots/{bot}/ai-builder/runs/{runId}', [AiBuilderRunController::class, 'show']);
+        Route::post('/bots/{bot}/ai-builder/runs/{runId}/confirm', [AiBuilderRunController::class, 'confirm']);
+        Route::post('/bots/{bot}/ai-builder/runs/{runId}/messages', [AiBuilderRunController::class, 'message']);
         Route::post('/bots/{bot}/ai-builder/runs/{runId}/stop', [AiBuilderRunController::class, 'stop']);
         // 평가 세트 실행 — 저장된 평가 문장을 서버에서 돌려 정답률과 틀린 문장을 돌려준다
         Route::post('/bots/{bot}/evals/run', [EvalController::class, 'run']);
@@ -119,13 +125,17 @@ Route::prefix('v1')->group(function (): void {
         ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, PreventRequestForgery::class])
         ->group(function (): void {
             Route::get('/', [AiAgentController::class, 'show']);
-            Route::post('/entities', [AiAgentController::class, 'addEntities']);
-            Route::post('/intents', [AiAgentController::class, 'addIntents']);
-            Route::post('/flows', [AiAgentController::class, 'storeFlow']);
-            Route::put('/flows/{flowKey}', [AiAgentController::class, 'updateFlow']);
-            Route::post('/knowledge', [AiAgentController::class, 'storeDoc']);
-            Route::put('/knowledge/{docKey}', [AiAgentController::class, 'updateDoc']);
-            Route::post('/evals', [AiAgentController::class, 'addEvals']);
+            Route::get('/knowledge/{docKey}', [AiAgentController::class, 'showDoc']);
+            // 쓰기 — 관리자가 계획을 확인한 실행만(AIB-12)
+            Route::middleware(RequireAiAgentConfirmed::class)->group(function (): void {
+                Route::post('/entities', [AiAgentController::class, 'addEntities']);
+                Route::post('/intents', [AiAgentController::class, 'addIntents']);
+                Route::post('/flows', [AiAgentController::class, 'storeFlow']);
+                Route::put('/flows/{flowKey}', [AiAgentController::class, 'updateFlow']);
+                Route::post('/knowledge', [AiAgentController::class, 'storeDoc']);
+                Route::put('/knowledge/{docKey}', [AiAgentController::class, 'updateDoc']);
+                Route::post('/evals', [AiAgentController::class, 'addEvals']);
+            });
             Route::post('/evals/run', [AiAgentController::class, 'runEvals']);
             Route::post('/preview/sessions', [PreviewController::class, 'start']);
             Route::post('/preview/sessions/{sessionId}/input', [PreviewController::class, 'input']);
