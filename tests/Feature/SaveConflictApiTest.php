@@ -66,6 +66,35 @@ class SaveConflictApiTest extends TestCase
         $this->putJson("/api/v1/bots/{$bot->id}/knowledge/refund", ['body' => "## 환불\n30일 안에 됩니다.", 'baseRev' => $doc['rev']])->assertStatus(409);
     }
 
+    public function test_intent_entity_and_context_saves_check_their_own_revs(): void
+    {
+        $this->runtimeAccepts();
+        $bot = Bot::factory()->create();
+        $url = "/api/v1/bots/{$bot->id}";
+        $first = $this->getJson('/api/v1/bots')->json('data.0');
+        $intents = $first['intents'];
+
+        // 탭 A 가 예시를 더해 저장 — 새 판을 받는다
+        $intents[0]['examples'][] = ['text' => 'QA 탭A 예시', 'trained' => false];
+        $saved = $this->patchJson($url, ['intents' => $intents, 'nluBaseRev' => $first['nluRev']])->assertOk()->json('data');
+        $this->assertNotSame($first['nluRev'], $saved['nluRev']);
+        $this->assertSame($first['contextsRev'], $saved['contextsRev'], '인텐트를 저장해도 변수 판은 그대로');
+
+        // 옛 목록의 탭 B — 인텐트든 엔터티든 옛 판이면 409, A 의 예시는 남는다
+        $this->patchJson($url, ['intents' => $first['intents'], 'nluBaseRev' => $first['nluRev']])
+            ->assertStatus(409)->assertJson(['code' => 'conflict', 'rev' => $saved['nluRev']]);
+        $this->patchJson($url, ['entities' => $first['entities'], 'nluBaseRev' => $first['nluRev']])->assertStatus(409);
+        $this->assertStringContainsString('QA 탭A 예시', (string) json_encode($bot->fresh()->intents, JSON_UNESCAPED_UNICODE));
+        // 판을 보내지 않는 예전 화면 · 새 판은 저장된다
+        $this->patchJson($url, ['entities' => $first['entities'], 'nluBaseRev' => $saved['nluRev']])->assertOk();
+
+        // 변수도 같은 방식
+        $ctx = $this->patchJson($url, ['contexts' => [['name' => 'status', 'desc' => '상태']], 'contextsBaseRev' => $first['contextsRev']])->assertOk()->json('data.contextsRev');
+        $this->patchJson($url, ['contexts' => [], 'contextsBaseRev' => $first['contextsRev']])->assertStatus(409)->assertJsonPath('code', 'conflict');
+        $this->assertCount(1, $bot->fresh()->contexts);
+        $this->patchJson($url, ['contexts' => [], 'contextsBaseRev' => $ctx])->assertOk();
+    }
+
     public function test_release_uses_the_published_name_not_the_draft_name(): void
     {
         $this->runtimeAccepts();
