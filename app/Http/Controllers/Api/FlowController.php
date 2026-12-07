@@ -121,6 +121,7 @@ class FlowController extends Controller
             $flow->graph = $graph;
             $flow->live_graph = $graph;
             $flow->live_version = $version;
+            $flow->live_name = $flow->name;
             $flow->live_at = now();
             $flow->save();
 

@@ -41,7 +41,8 @@ final class ReleaseSnapshot
                 ->filter(fn (Flow $flow): bool => $flow->live_version !== null && ($flow->active || $flow->kind === Flow::MODULE))
                 ->map(fn (Flow $flow): array => [
                     'id' => $flow->flow_key,
-                    'name' => $flow->name,
+                    // 공개할 때의 이름 — 초안에서 이름만 바꿔도 고객에게는 공개해야 나간다
+                    'name' => $flow->live_name ?? $flow->name,
                     'kind' => $flow->kind,
                     'ver' => $flow->live_version,
                     'graph' => $flow->live_graph,
