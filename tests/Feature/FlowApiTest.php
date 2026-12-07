@@ -222,6 +222,27 @@ class FlowApiTest extends TestCase
             ->assertJsonPath('errors.graph.1', '「환불 접수」: API 도구가 없습니다');
     }
 
+    public function test_archiving_hides_a_scenario_turned_off_and_restoring_keeps_it_off(): void
+    {
+        $this->seed(PrototypeSeeder::class);
+        $url = '/api/v1/bots/b1/flows/f_coupon';
+
+        $this->putJson($url, ['archived' => true])->assertOk()->assertJsonPath('data.archived', true)->assertJsonPath('data.active', false);
+        $this->putJson($url, ['active' => true])->assertUnprocessable()->assertJsonPath('errors.active.0', '보관한 시나리오는 켤 수 없습니다. 보관을 먼저 풀어 주세요.');
+
+        $this->putJson($url, ['archived' => false])->assertOk()->assertJsonPath('data.archived', false)->assertJsonPath('data.active', false);
+        $this->putJson($url, ['active' => true])->assertOk()->assertJsonPath('data.active', true);
+    }
+
+    public function test_basic_flows_and_modules_in_use_cannot_be_archived(): void
+    {
+        $this->seed(PrototypeSeeder::class);
+
+        $this->putJson('/api/v1/bots/b1/flows/f_handoff', ['archived' => true])->assertUnprocessable()->assertJsonPath('errors.archived.0', '기본 흐름은 보관할 수 없습니다.');
+        $this->putJson('/api/v1/bots/b1/flows/f_verify', ['archived' => true])->assertUnprocessable();
+        $this->assertFalse(Flow::where('flow_key', 'f_verify')->firstOrFail()->archived);
+    }
+
     public function test_system_flow_cannot_be_deleted(): void
     {
         $flow = Flow::factory()->system('폴백')->create();

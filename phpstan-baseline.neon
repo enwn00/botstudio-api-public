@@ -187,7 +187,7 @@ parameters:
 			path: app/Http/Resources/BotResource.php
 
 		-
-			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, kind\: string, active\: bool, graph\: object, live\: array\{ver\: int, graph\: object, at\: string\}\|null, updated\: string\} but returns array\{id\: string, name\: string, kind\: string, active\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, graph\: string\|null, at\: string\}\|null, updated\: string\}\.$#'
+			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: object, live\: array\{ver\: int, graph\: object, at\: string\}\|null, updated\: string\} but returns array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, graph\: string\|null, at\: string\}\|null, updated\: string\}\.$#'
 			identifier: return.type
 			count: 1
 			path: app/Http/Resources/FlowResource.php

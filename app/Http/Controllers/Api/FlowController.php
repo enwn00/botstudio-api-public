@@ -43,7 +43,8 @@ class FlowController extends Controller
             'flow_key' => $key,
             'name' => $name,
             'kind' => in_array($body->kind ?? '', Flow::KINDS, true) ? $body->kind : Flow::SCENARIO,
-            'active' => (bool) ($body->active ?? true),
+            'active' => (bool) ($body->active ?? true) && ! ($body->archived ?? false),
+            'archived' => (bool) ($body->archived ?? false),
             'graph' => $body->graph,
             'position' => (int) $bot->flows()->max('position') + 1,
         ]);
@@ -51,7 +52,7 @@ class FlowController extends Controller
         return (new FlowResource($flow))->response()->setStatusCode(201);
     }
 
-    /** [저장] — 초안 그래프와 이름·사용 여부를 바꾼다. 운영 버전(live)은 그대로다. */
+    /** [저장] — 초안 그래프와 이름·사용 여부·보관을 바꾼다. 운영 버전(live)은 그대로다. */
     public function update(Request $request, Bot $bot, string $flowKey, ReleasePublisher $releases): FlowResource
     {
         $flow = $this->findFlow($bot, $flowKey);
@@ -59,7 +60,13 @@ class FlowController extends Controller
         if (property_exists($body, 'name')) {
             $flow->name = $this->validName($this->textField($body, 'name'));
         }
+        if (property_exists($body, 'archived')) {
+            $this->archive($bot, $flow, (bool) $body->archived);
+        }
         if (property_exists($body, 'active')) {
+            if ((bool) $body->active && $flow->archived) {
+                $this->failWith('active', ['보관한 시나리오는 켤 수 없습니다. 보관을 먼저 풀어 주세요.']);
+            }
             if ((bool) $body->active && ! $flow->active) {
                 $this->guardTurningOn($bot, $flow);
             }
@@ -85,13 +92,9 @@ class FlowController extends Controller
         if (in_array($flow->kind, Flow::SYSTEM_KINDS, true)) {
             $this->failWith('kind', ['기본 흐름은 지울 수 없습니다.']);
         }
-        if ($flow->kind === Flow::MODULE) {
-            $callers = $bot->flows
-                ->filter(fn (Flow $other): bool => $other->isNot($flow) && in_array($flowKey, [...GraphValidator::moduleCalls($other->graph), ...GraphValidator::moduleCalls($other->live_graph)], true))
-                ->pluck('name')->all();
-            if ($callers !== []) {
-                $this->failWith('kind', ['이 모듈을 부르는 시나리오가 있어 지울 수 없습니다: '.implode(', ', $callers)]);
-            }
+        $callers = $this->moduleCallers($bot, $flow);
+        if ($callers !== []) {
+            $this->failWith('kind', ['이 모듈을 부르는 시나리오가 있어 지울 수 없습니다: '.implode(', ', $callers)]);
         }
         $flow->delete();
         $releases->sync($bot, 'flow_deleted');
@@ -136,6 +139,41 @@ class FlowController extends Controller
             'flow' => (new FlowResource($flow->fresh()))->resolve(),
             'publish' => ['flow' => $publish->flow_name, 'ver' => $publish->version, 'at' => DisplayTime::short($publish->published_at), 'memo' => $publish->memo],
         ]]);
+    }
+
+    /**
+     * 보관 · 보관 풀기. 보관하면 끄고, 풀어도 꺼진 채로 둔다(켜는 것은 따로 — 같은 인텐트 검사를 거치게).
+     * 기본 흐름과 부르는 곳이 있는 모듈은 지울 때처럼 보관하지 못한다.
+     */
+    private function archive(Bot $bot, Flow $flow, bool $archived): void
+    {
+        if ($archived && ! $flow->archived) {
+            if (in_array($flow->kind, Flow::SYSTEM_KINDS, true)) {
+                $this->failWith('archived', ['기본 흐름은 보관할 수 없습니다.']);
+            }
+            $callers = $this->moduleCallers($bot, $flow);
+            if ($callers !== []) {
+                $this->failWith('archived', ['이 모듈을 부르는 시나리오가 있어 보관할 수 없습니다: '.implode(', ', $callers)]);
+            }
+            $flow->active = false;
+        }
+        $flow->archived = $archived;
+    }
+
+    /**
+     * 이 모듈을 부르는 다른 흐름의 이름(초안 · 운영 버전 어느 쪽이든). 모듈이 아니면 빈 목록.
+     *
+     * @return list<string>
+     */
+    private function moduleCallers(Bot $bot, Flow $flow): array
+    {
+        if ($flow->kind !== Flow::MODULE) {
+            return [];
+        }
+
+        return $bot->flows
+            ->filter(fn (Flow $other): bool => $other->isNot($flow) && in_array($flow->flow_key, [...GraphValidator::moduleCalls($other->graph), ...GraphValidator::moduleCalls($other->live_graph)], true))
+            ->pluck('name')->values()->all();
     }
 
     private function findFlow(Bot $bot, string $flowKey): Flow
