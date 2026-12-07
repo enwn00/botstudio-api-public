@@ -67,9 +67,6 @@ class AiBuilderRunController extends Controller
         if ($mode === null) {
             return response()->json(['message' => $status['note']], 422);
         }
-        if ($mode === 'ollama') {
-            return response()->json(['message' => 'Ollama 모드는 아직 준비 중입니다. 모드를 Claude 나 흉내로 바꿔 주세요.'], 422);
-        }
         [$token, $plain] = AiAgentToken::issue($bot);
         try {
             $response = $this->runtime->request(10)
