@@ -53,6 +53,22 @@ class RegressionApiTest extends TestCase
         $this->getJson('/api/v1/bots/b1/regressions')->assertJsonCount(0, 'data');
     }
 
+    public function test_empty_groups_keep_their_shape_so_the_preview_accepts_a_rerun(): void
+    {
+        $sample = $this->sample();
+        $sample['start']['vars'] = new \stdClass;
+        $sample['steps'][1]['input'] = ['type' => 'form', 'values' => new \stdClass];
+        $this->postJson('/api/v1/bots/b1/regressions', $sample)->assertCreated();
+        $raw = $this->getJson('/api/v1/bots/b1/regressions')->assertOk()->getContent();
+        $this->assertStringContainsString('"vars":{}', (string) $raw);
+        $this->assertStringContainsString('"values":{}', (string) $raw);
+
+        // 목록 [] 으로 와도 묶음으로 바꿔 둔다
+        $sample['start']['vars'] = [];
+        $this->postJson('/api/v1/bots/b1/regressions', $sample)->assertCreated()->assertJsonPath('data.start.vars', []);
+        $this->assertStringContainsString('"vars":{}', (string) $this->getJson('/api/v1/bots/b1/regressions')->getContent());
+    }
+
     public function test_the_shape_is_checked_with_sentences(): void
     {
         $noName = $this->sample('');

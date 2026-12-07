@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $bot_id
  * @property string $name
- * @property array{start?: array<string, mixed>, steps?: list<array<string, mixed>>} $body
+ * @property \stdClass $body 받은 JSON 모양 그대로(빈 묶음 {} 를 지킨다)
  * @property Carbon|null $updated_at
  */
 class RegressionTest extends Model
@@ -20,6 +20,6 @@ class RegressionTest extends Model
 
     protected function casts(): array
     {
-        return ['body' => 'array'];
+        return ['body' => 'object'];
     }
 }

@@ -62,7 +62,7 @@ class RegressionController extends Controller
     /** @return array{id: int, name: string, start: mixed, steps: mixed, updated: string} */
     private function show(RegressionTest $t): array
     {
-        return ['id' => $t->id, 'name' => $t->name, 'start' => $t->body['start'] ?? [], 'steps' => $t->body['steps'] ?? [], 'updated' => DisplayTime::short($t->updated_at)];
+        return ['id' => $t->id, 'name' => $t->name, 'start' => $t->body->start ?? new \stdClass, 'steps' => $t->body->steps ?? [], 'updated' => DisplayTime::short($t->updated_at)];
     }
 
     private function find(Bot $bot, int $id): RegressionTest
@@ -80,8 +80,8 @@ class RegressionController extends Controller
         return $name;
     }
 
-    /** @return array{start: array<string, mixed>, steps: list<array<string, mixed>>} */
-    private function validBody(object $body): array
+    /** 검사는 연관 배열로 하고, 저장은 받은 모양 그대로(빈 묶음 {} 가 [] 로 바뀌면 다시 돌릴 때 미리보기가 받지 않는다) */
+    private function validBody(object $body): \stdClass
     {
         $L = self::LIMITS;
         $data = json_decode(json_encode(['start' => $body->start ?? new \stdClass, 'steps' => $body->steps ?? null]), true);
@@ -120,6 +120,11 @@ class RegressionController extends Controller
             }
         }
 
-        return ['start' => $start, 'steps' => $steps];
+        $start = is_object($body->start ?? null) ? $body->start : new \stdClass;
+        if (isset($start->vars) && $start->vars === []) {
+            $start->vars = new \stdClass;
+        }
+
+        return (object) ['start' => $start, 'steps' => $body->steps];
     }
 }
