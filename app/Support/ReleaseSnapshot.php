@@ -107,6 +107,7 @@ final class ReleaseSnapshot
      */
     public static function build(Bot $bot, int $number, string $reason, array $content): array
     {
-        return ['botId' => $bot->id, 'release' => $number, 'createdAt' => now()->toIso8601String(), 'reason' => $reason, ...$content];
+        // botCreatedAt: 봇을 만든 때 — 챗봇 목록을 관리자 목록과 같은 순서(만든 때 → id)로 놓는 데 쓴다. 내용(content)에 넣지 않아 이 값 때문에 새 릴리스가 생기지 않는다
+        return ['botId' => $bot->id, 'release' => $number, 'createdAt' => now()->toIso8601String(), 'botCreatedAt' => $bot->created_at?->toIso8601String(), 'reason' => $reason, ...$content];
     }
 }
