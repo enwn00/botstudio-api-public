@@ -70,6 +70,8 @@ class BlockWritesInReadOnlyDemo
      */
     private function isPreview(Request $request): bool
     {
-        return $request->isMethod('POST') && $request->is('api/v1/bots/*/preview/*');
+        // 봇 테스트 창을 닫을 때의 대화 끊기(DELETE)도 미리보기다 — 저장된 것을 바꾸지 않는다
+        return ($request->isMethod('POST') && $request->is('api/v1/bots/*/preview/*'))
+            || ($request->isMethod('DELETE') && $request->is('api/v1/bots/*/preview/sessions/*'));
     }
 }

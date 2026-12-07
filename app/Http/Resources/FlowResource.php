@@ -15,7 +15,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class FlowResource extends JsonResource
 {
     /**
-     * @return array{id: string, name: string, kind: string, active: bool, graph: object, live: ?array{ver: int, graph: object, at: string}, updated: string}
+     * @return array{id: string, name: string, kind: string, active: bool, archived: bool, graph: object, live: ?array{ver: int, graph: object, at: string}, updated: string}
      */
     public function toArray(Request $request): array
     {
@@ -24,6 +24,8 @@ class FlowResource extends JsonResource
             'name' => $this->name,
             'kind' => $this->kind,
             'active' => $this->active,
+            // 보관한 흐름 — 목록에서 숨기고 늘 꺼 둔다(보관을 풀어도 꺼진 채로 돌아온다)
+            'archived' => (bool) $this->archived,
             'graph' => $this->graph,
             'live' => $this->live_version === null ? null : [
                 'ver' => $this->live_version,

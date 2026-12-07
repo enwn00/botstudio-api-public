@@ -55,6 +55,7 @@ Route::prefix('v1')->group(function (): void {
         // 미리보기 — 관리자 테스트 탭이 공개 전 초안을 대화 실행 서비스의 엔진으로 돌려 본다
         Route::post('/bots/{bot}/preview/sessions', [PreviewController::class, 'start']);
         Route::post('/bots/{bot}/preview/sessions/{sessionId}/input', [PreviewController::class, 'input']);
+        Route::delete('/bots/{bot}/preview/sessions/{sessionId}', [PreviewController::class, 'close']);
         Route::post('/bots/{bot}/preview/classify', [PreviewController::class, 'classify']);
         Route::post('/bots/{bot}/preview/knowledge', [PreviewController::class, 'knowledge']);
         Route::post('/bots/{bot}/preview/node', [PreviewController::class, 'node']);

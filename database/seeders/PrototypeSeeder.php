@@ -115,6 +115,7 @@ class PrototypeSeeder extends Seeder
                 'name' => $flowData->name,
                 'kind' => $flowData->kind,
                 'active' => (bool) $flowData->active,
+                'archived' => (bool) ($flowData->archived ?? false),
                 'graph' => $flowData->graph,
                 'live_version' => $flowData->live->ver ?? null,
                 'live_graph' => $flowData->live->graph ?? null,
@@ -178,7 +179,7 @@ class PrototypeSeeder extends Seeder
                     continue;
                 }
                 $flow = new Flow([
-                    'bot_id' => $bot->id, 'flow_key' => $flowData->id, 'name' => $flowData->name, 'kind' => $flowData->kind, 'active' => (bool) $flowData->active,
+                    'bot_id' => $bot->id, 'flow_key' => $flowData->id, 'name' => $flowData->name, 'kind' => $flowData->kind, 'active' => (bool) $flowData->active, 'archived' => (bool) ($flowData->archived ?? false),
                     'graph' => $flowData->graph, 'live_version' => $flowData->live->ver ?? null, 'live_graph' => $flowData->live->graph ?? null,
                     'live_at' => isset($flowData->live) ? $this->time($flowData->live->at) : null, 'position' => ++$position,
                 ]);
