@@ -11,6 +11,7 @@ use App\Models\KnowledgeDoc;
 use App\Support\GraphValidator;
 use App\Support\KnowledgeChunker;
 use App\Support\ReleasePublisher;
+use App\Support\SaveRevision;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -68,6 +69,7 @@ class KnowledgeController extends Controller
     {
         $doc = $this->findDoc($bot, $docKey);
         $body = $this->jsonBody($request);
+        SaveRevision::guard($body, KnowledgeDocResource::revOf($doc));
         if (property_exists($body, 'title')) {
             $doc->title = $this->validTitle($body->title);
         }
