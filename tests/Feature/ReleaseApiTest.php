@@ -6,6 +6,7 @@ use App\Models\Bot;
 use App\Models\BotRelease;
 use App\Models\Flow;
 use App\Support\ReleasePublisher;
+use App\Support\VariableUsage;
 use Database\Factories\FlowFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -53,6 +54,40 @@ class ReleaseApiTest extends TestCase
                 && $body['botId'] === $flow->bot_id && $body['release'] === 1
                 && $body['flows'][0]['id'] === 'f_change' && $body['flows'][0]['ver'] === 1;
         });
+    }
+
+    /** 값 설정 여러 줄 · 노드의 들어갈 때 비우기(4-CTX)는 저장 · 릴리스 · 되돌리기에서 모양 그대로 옮긴다. 틀리면 저장을 막는다 */
+    public function test_set_lines_and_entry_clear_travel_unchanged_and_bad_ones_are_refused(): void
+    {
+        $this->runtimeAccepts();
+        $flow = Flow::factory()->create(['flow_key' => 'f_change']);
+        $url = "/api/v1/bots/{$flow->bot_id}/flows/f_change";
+        $lines = [['op' => 'set', 'key' => 'old_role', 'value' => '{role}'], ['op' => 'clear', 'keys' => ['role']], ['op' => 'clear', 'scope' => 'flow', 'keep' => ['keepme']]];
+        $clear = ['scope' => 'all', 'keep' => ['old_role']];
+        $graph = fn (array $set): array => ['nodes' => [
+            ['id' => 'n1', 'type' => 'start', 'title' => '시작', 'cfg' => ['intent' => '예약 변경'], 'x' => 0, 'y' => 0],
+            ['id' => 'n2', 'type' => 'set', 'title' => '값 정리', 'cfg' => $set, 'x' => 200, 'y' => 0],
+            ['id' => 'n3', 'type' => 'message', 'title' => '안내', 'cfg' => ['text' => '다시 시작해요'], 'clear' => $clear, 'x' => 400, 'y' => 0],
+        ], 'edges' => [['id' => 'e1', 'from' => 'n1', 'port' => '다음', 'to' => 'n2'], ['id' => 'e2', 'from' => 'n2', 'port' => '다음', 'to' => 'n3']]];
+
+        $this->putJson($url, ['graph' => $graph(['lines' => [['op' => 'set', 'key' => 'sys_today', 'value' => '']]])])
+            ->assertUnprocessable()->assertJsonFragment(['「값 정리」 1번째 줄: 「sys_」로 시작하는 시스템 값에는 넣을 수 없습니다']);
+        $this->putJson($url, ['graph' => $graph(['lines' => $lines])])->assertOk();
+        $this->postJson("{$url}/publish", ['memo' => '새 모양'])->assertOk();
+        // 옛 모양으로 한 번 더 공개한 뒤 1판으로 되돌려도 새 모양 그대로
+        $this->putJson($url, ['graph' => $graph(['key' => 'role', 'value' => ''])])->assertOk();
+        $this->postJson("{$url}/publish", ['memo' => '옛 모양'])->assertOk();
+
+        $first = BotRelease::query()->where('bot_id', $flow->bot_id)->where('reason', 'flow_published')->orderBy('number')->firstOrFail();
+        $nodes = json_decode((string) json_encode($first->snapshot->flows[0]->graph->nodes), true);
+        $this->assertSame($lines, $nodes[1]['cfg']['lines']);
+        $this->assertSame($clear, $nodes[2]['clear']);
+        $restored = $this->postJson("{$url}/versions/1/restore")->assertOk();
+        $this->assertSame($lines, $restored->json('data.graph.nodes.1.cfg.lines'));
+        $this->assertSame($clear, $restored->json('data.graph.nodes.2.clear'));
+        // 쓰지 않는 변수 지우기 — 비우기에 고른 이름 · 남길 이름도 쓰는 곳이다
+        $bot = Bot::findOrFail($flow->bot_id);
+        $this->assertNotSame([], VariableUsage::where($bot, 'keepme'));
     }
 
     public function test_saving_a_draft_does_not_create_a_release(): void
