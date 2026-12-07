@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AiAgentController;
+use App\Http\Controllers\Api\AiBuilderMaterialController;
 use App\Http\Controllers\Api\AiBuilderRunController;
 use App\Http\Controllers\Api\AiBuilderSettingsController;
 use App\Http\Controllers\Api\AiDraftController;
@@ -45,8 +46,12 @@ Route::prefix('v1')->group(function (): void {
         Route::put('/ai-builder/settings', [AiBuilderSettingsController::class, 'update']);
         Route::delete('/ai-builder/key', [AiBuilderSettingsController::class, 'destroyKey']);
         // AI 봇 만들기 실행 — 시작하면 실행 하나에만 쓰는 토큰을 발급해 대화 실행 서비스에 맡긴다
+        Route::post('/bots/{bot}/ai-builder/materials', [AiBuilderMaterialController::class, 'store']);
+        Route::get('/bots/{bot}/ai-builder/runs', [AiBuilderRunController::class, 'index']);
         Route::post('/bots/{bot}/ai-builder/runs', [AiBuilderRunController::class, 'store']);
         Route::get('/bots/{bot}/ai-builder/runs/{runId}', [AiBuilderRunController::class, 'show']);
+        Route::post('/bots/{bot}/ai-builder/runs/{runId}/confirm', [AiBuilderRunController::class, 'confirm']);
+        Route::post('/bots/{bot}/ai-builder/runs/{runId}/messages', [AiBuilderRunController::class, 'message']);
         Route::post('/bots/{bot}/ai-builder/runs/{runId}/stop', [AiBuilderRunController::class, 'stop']);
         // 평가 세트 실행 — 저장된 평가 문장을 서버에서 돌려 정답률과 틀린 문장을 돌려준다
         Route::post('/bots/{bot}/evals/run', [EvalController::class, 'run']);

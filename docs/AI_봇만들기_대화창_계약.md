@@ -38,7 +38,7 @@
 
 응답 201:
 ```json
-{ "data": { "docKey": "k94xzhgxd", "title": "환불 규정", "source": "file|url|text", "chunks": 3 } }
+{ "data": { "docKey": "k94xzhgxd", "title": "환불 규정", "source": "file|url|text", "chunks": 3, "truncated": false } }
 ```
 에러: 422(형식 · 크기 · 허용되지 않은 주소), 502(URL 을 받지 못함).
 
@@ -99,7 +99,7 @@
 
 ```json
 {
-  "flows": [{ "key": "ai_refund_request", "name": "환불 접수", "liveVersion": null, "link": "/b/{bot}/flows/ai_refund_request?versions=1" }],
+  "flows": [{ "key": "ai_refund_request", "name": "환불 접수", "live": false, "link": "/b/{bot}/flows/ai_refund_request?versions=1" }],
   "docs":  [{ "key": "k94xzhgxd", "title": "환불 규정", "live": false, "link": "/b/{bot}/knowledge" }],
   "intents": { "added": ["환불 요청"], "extended": [] },
   "entities": ["order_no"],
@@ -115,7 +115,7 @@
 
 ### 2.6 `POST /runs/{id}/confirm` — 이대로 만들기(AIB-12)
 
-본문 없음. `waitingFor=confirm` 일 때만 받는다. 실행 토큰에 확인 표시를 하고 runtime 에 이어 가기를 맡긴다. 202 `{data: RunView}`.
+본문 없음. 계획이 있고 아직 확인 전(`status=waiting`, `phase=planning`, `plan` 있음)일 때만 받는다. 실행 토큰에 확인 표시를 하고 runtime 에 이어 가기를 맡긴다. 202 `{data: RunView}`.
 409: 확인할 계획이 없음(도는 중 · 이미 확인함 · 끝남).
 
 ### 2.7 `POST /runs/{id}/messages` — 고쳐 줘 · 이어 말하기
@@ -123,7 +123,7 @@
 ```json
 { "text": "인텐트에 배송 문의도 넣어 줘", "materials": ["…"] }
 ```
-`waiting` 일 때만. `waitingFor=confirm` 이면 「고쳐 줘」(계획을 다시 세움, `phase=planning` 유지), `reply` 면 이어 말하기(`phase=building`). 202 `{data: RunView}`. 409: 도는 중 · 끝남.
+`status=waiting` 일 때만. 확인 전(`phase=planning`)이면 「고쳐 줘」(계획을 다시 세움), 만들기 뒤(`phase=building`)면 이어 말하기. 말은 단계를 바꾸지 않는다 — 단계를 바꾸는 것은 확인(2.6)뿐이다. 202 `{data: RunView}`(`events` 는 비어 있을 수 있으니 이어서 2.3 을 읽는다). 422: 빈 말 · 없는 자료 키. 409: 도는 중 · 끝남.
 
 ### 2.8 `POST /runs/{id}/stop` — 멈추기(AIB-14)
 
@@ -131,7 +131,7 @@
 
 ### 2.9 `GET /runs` — 이 봇의 최근 실행
 
-창을 다시 열 때 이어 볼 실행을 찾는다. 200 `{data:[{id, status, waitingFor, prompt, createdAt, updatedAt}]}`(최근 20개).
+창을 다시 열 때 이어 볼 실행을 찾는다. 200 `{data:[{id, status, waitingFor, prompt, createdAt, updatedAt}]}`(최근 20개, 시각은 ms).
 
 ## 3. api → runtime 내부 경로(화면은 부르지 않음)
 
@@ -140,7 +140,7 @@
 | 경로 | 본문 | 응답 |
 |---|---|---|
 | `POST /internal/ai-builder/runs` | `{botId, prompt, mode, materials:[{docKey,title}], agent:{url,token}}` | 202 `{id}` · 409 도는 중 |
-| `POST /internal/ai-builder/runs/:id/continue` | `{kind: confirm|revise|reply, text, materials, mode, agent:{url,token}}` | 202 RunView · 409 기다리는 중이 아님 |
+| `POST /internal/ai-builder/runs/:id/continue` | `{kind: confirm|message, text, materials:[{docKey,title}], agent:{url,token}}` — 모드는 시작할 때의 것 | 202 RunView · 409 기다리는 중이 아님 · 확인할 계획 없음 |
 | `GET /internal/ai-builder/runs/:id?after=` | — | RunView(2.3) |
 | `POST /internal/ai-builder/runs/:id/stop` | — | `{stopping}` |
 | `GET /internal/ai-builder/bots/:botId/runs` | — | 2.9 의 목록 |
