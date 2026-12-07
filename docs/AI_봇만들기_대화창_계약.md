@@ -98,19 +98,23 @@
 
 ```json
 {
-  "flows": [{ "key": "ai_refund_request", "name": "환불 접수", "live": false, "link": "/b/{bot}/flows/ai_refund_request?versions=1" }],
+  "flows": [{ "key": "ai_refund_request", "name": "환불 접수", "live": false, "liveVersion": null, "link": "/b/{bot}/flows/ai_refund_request?versions=1" }],
   "docs":  [{ "key": "k94xzhgxd", "title": "환불 규정", "live": false, "link": "/b/{bot}/knowledge" }],
   "intents": { "added": ["환불 요청"], "extended": [] },
   "entities": ["order_no"],
   "evals": { "total": 3, "correct": 2, "rate": 67, "wrong": [{ "q": "…", "expect": "…", "got": "…" }] },
   "unresolved": ["평가 「환불 처리 언제 돼요」가 「문서 · 환불 규정」으로 감", "save_flow: …(거절 까닭)"],
-  "summary": "에이전트의 마지막 보고 글",
+  "notSaved": ["시나리오 「환불 접수」"],
+  "summary": "초안을 만들었습니다: 인텐트 「환불 요청」, 엔터티 「order_no」, …\n저장 못 함: 시나리오 「환불 접수」.\n에이전트의 마지막 글",
   "usage": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0 }
 }
 ```
 - `flows[].link` 는 흐름 편집기에서 판 비교 창(4-V)을 여는 주소다(`versions=1` 을 화면이 읽어 판 비교 창을 연다). 공개도 거기서 한다.
 - `evals` 는 이 실행의 마지막 run_evals 결과(부르지 않았으면 `null`).
 - `unresolved` 는 틀린 평가 문장과 끝내 거절된 도구 줄.
+- `flows[].liveVersion` 은 그 시나리오의 운영 판 번호(공개 전이면 `null`). 이 실행은 자기가 만든 시나리오만 고칠 수 있어, 실행 중에 관리자가 공개한 경우에만 숫자가 온다.
+- `notSaved` 는 저장이 끝내 거절된 것의 이름(엔터티 · 인텐트 · 시나리오 · 지식 문서 · 평가 문장 수).
+- `summary` 첫 줄은 계획이 아니라 실제로 저장된 것이다. 멈춘 실행이면 「멈추기 전까지 저장한 초안: …」. 저장 못 한 것이 있으면 다음 줄에 「저장 못 함: …」, 그 뒤에 에이전트의 마지막 글이 붙는다.
 
 ### 2.6 `POST /runs/{id}/confirm` — 이대로 만들기(AIB-12)
 
