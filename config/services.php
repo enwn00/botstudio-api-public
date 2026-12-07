@@ -36,6 +36,11 @@ return [
         'keep_releases' => (int) env('RELEASE_KEEP', 20),
     ],
 
+    // AI 봇 만들기 — 대화 실행 서비스가 도구를 실행할 때 부를 이 서비스의 도구 경로(서비스끼리의 주소)
+    'ai_agent' => [
+        'url' => env('AI_AGENT_API_URL', 'http://api-web/api/v1/ai-agent'),
+    ],
+
     // 언어 모델 — 말로 만들기(관리자 도구)에 쓴다. 키가 없으면 그 기능은 503 으로 쓸 수 없다고 알린다
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),

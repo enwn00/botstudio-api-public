@@ -45,7 +45,7 @@ class PreviewController extends Controller
     public function start(Request $request, Bot $bot): JsonResponse
     {
         $body = $this->jsonBody($request);
-        $snapshot = ReleaseSnapshot::preview($bot, $this->draftFlows($body));
+        $snapshot = ReleaseSnapshot::preview($bot, $this->draftFlows($body), $request->attributes->has('ai_agent'));
         $from = is_string($body->from ?? null) && $body->from !== '' ? $body->from : null;
         $test = [];
         foreach (['vars', 'caller', 'customerId', 'startCode'] as $key) {
@@ -102,7 +102,7 @@ class PreviewController extends Controller
         $body = $this->jsonBody($request);
 
         return $this->forward('/internal/preview/classify', [
-            'snapshot' => ReleaseSnapshot::preview($bot, $this->draftFlows($body)),
+            'snapshot' => ReleaseSnapshot::preview($bot, $this->draftFlows($body), $request->attributes->has('ai_agent')),
             'texts' => $body->texts ?? null,
         ]);
     }

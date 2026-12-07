@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * @property array<string, mixed>|null $settings 챗봇 페이지 설정(스킨 · 인트로 · 도구). 비어 있으면 기본값
  * @property-read BotLogo|null $logo
+ * @property list<mixed>|null $evals 평가 세트 — [문장, 기대] 목록
  */
 class Bot extends Model
 {

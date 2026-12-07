@@ -73,13 +73,22 @@ final class ReleaseSnapshot
      * 흐름은 초안 그래프(관리자 화면이 보낸 것, 없으면 저장된 초안)이고, 꺼 둔 흐름도 켜짐 여부(active)와 함께 넣는다.
      * 지식 문서도 초안(공개 전 문서 포함)을 싣는다.
      * 인텐트 · 엔터티 · 추론 기준은 릴리스와 같다(학습된 예시만).
+     * 단 AI 봇 만들기(draftIntents)는 학습하지 않은 예시까지 싣는다 — 에이전트는 학습(고객에게 내보내기)을 하지 않고 초안으로만 시험한다.
      *
      * @param  list<array{id: string, name: string, kind: string, active: bool, graph: mixed}>|null  $draftFlows
      * @return array<string, mixed>
      */
-    public static function preview(Bot $bot, ?array $draftFlows = null): array
+    public static function preview(Bot $bot, ?array $draftFlows = null, bool $draftIntents = false): array
     {
         $content = self::content($bot);
+        if ($draftIntents) {
+            $content['intents'] = array_map(fn (array $intent): array => [
+                'name' => $intent['name'],
+                'examples' => array_column($intent['examples'], 'text'),
+                'slots' => $intent['slots'],
+                'answer' => $intent['answer'],
+            ], BotNlu::fromStored($bot->intents ?? []));
+        }
         $flows = $draftFlows ?? $bot->flows->map(fn (Flow $flow): array => [
             'id' => $flow->flow_key,
             'name' => $flow->name,
