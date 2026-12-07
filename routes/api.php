@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\BotLogoController;
 use App\Http\Controllers\Api\ContextController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\DemoController;
+use App\Http\Controllers\Api\EvalController;
 use App\Http\Controllers\Api\FlowController;
 use App\Http\Controllers\Api\FlowVersionController;
 use App\Http\Controllers\Api\HealthController;
@@ -35,6 +36,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/ai-builder/settings', [AiBuilderSettingsController::class, 'show']);
         Route::put('/ai-builder/settings', [AiBuilderSettingsController::class, 'update']);
         Route::delete('/ai-builder/key', [AiBuilderSettingsController::class, 'destroyKey']);
+        // 평가 세트 실행 — 저장된 평가 문장을 서버에서 돌려 정답률과 틀린 문장을 돌려준다
+        Route::post('/bots/{bot}/evals/run', [EvalController::class, 'run']);
         Route::get('/bots/{bot}/logo', [BotLogoController::class, 'show']);
         Route::post('/bots/{bot}/logo', [BotLogoController::class, 'store']);
         Route::delete('/bots/{bot}/logo', [BotLogoController::class, 'destroy']);
