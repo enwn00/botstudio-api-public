@@ -15,6 +15,13 @@ class ToolHeadersApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // 시험이 환경(.env)의 INTERNAL_SECRET 에 기대지 않게 — 예시 값
+        config(['services.runtime.secret' => 'example-internal-secret-0123456789']);
+    }
+
     /** @return array<string, mixed> */
     private function tool(array $headers): array
     {
