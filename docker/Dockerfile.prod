@@ -27,6 +27,8 @@ RUN composer dump-autoload --optimize --no-dev --no-scripts \
 COPY docker/entrypoint.prod.sh /usr/local/bin/app-entrypoint
 RUN chmod +x /usr/local/bin/app-entrypoint
 
+# 주 프로세스(php-fpm · 시작 준비)를 root 가 아닌 웹 사용자로 돌린다 — 뚫려도 이미지 안의 파일을 바꾸지 못하게
+USER www-data
 ENTRYPOINT ["app-entrypoint"]
 CMD ["php-fpm"]
 
@@ -35,3 +37,9 @@ FROM nginx:1.31.8-alpine AS web
 ENV PHP_UPSTREAM=api:9000
 COPY docker/nginx.prod.conf /etc/nginx/templates/default.conf.template
 COPY --from=app /var/www/html/public /var/www/html/public
+# nginx 도 root 가 아닌 nginx 사용자로 돌린다. 그 사용자가 쓸 곳만 열어 준다:
+# pid 파일은 /tmp 로, 설정 틀을 채워 놓는 conf.d 와 요청 임시 파일을 두는 /var/cache/nginx 는 nginx 사용자 것으로.
+# 80 포트는 그대로 쓴다 — 도커가 컨테이너 안에서는 일반 사용자도 낮은 포트를 열 수 있게 해 둔다
+RUN sed -i -e '/^user /d' -e 's#^pid .*#pid /tmp/nginx.pid;#' /etc/nginx/nginx.conf \
+ && chown -R nginx:nginx /var/cache/nginx /etc/nginx/conf.d
+USER nginx
