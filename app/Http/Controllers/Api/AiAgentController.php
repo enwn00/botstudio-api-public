@@ -39,7 +39,7 @@ class AiAgentController extends Controller
         foreach (Flow::query()->where('bot_id', $bot->id)->orderBy('position')->orderBy('id')->get() as $flow) {
             $flows[] = [
                 'id' => $flow->flow_key, 'name' => $flow->name, 'kind' => $flow->kind, 'active' => (bool) $flow->active,
-                'published' => $flow->live_version !== null, 'madeByThisRun' => $token->made('flows', $flow->flow_key),
+                'published' => $flow->live_version !== null, 'liveVersion' => $flow->live_version, 'madeByThisRun' => $token->made('flows', $flow->flow_key),
             ];
         }
         $docs = [];
