@@ -6,7 +6,11 @@ use App\Http\Resources\FlowResource;
 use App\Models\Bot;
 use App\Models\BotRelease;
 use App\Models\Flow;
+use App\Models\FlowPublish;
+use App\Support\ReleasePublisher;
+use App\Support\ReleaseSnapshot;
 use App\Support\SaveRevision;
+use Database\Seeders\PrototypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -109,6 +113,37 @@ class SaveConflictApiTest extends TestCase
         $this->assertNotContains('초안 이름', $names);
         // 이름만 바꾼 초안 저장은 고객에게 나가는 내용이 같아 새 릴리스를 만들지 않는다
         $this->assertSame(1, BotRelease::query()->where('bot_id', $flow->bot_id)->count());
+    }
+
+    public function test_release_name_of_a_flow_without_live_name_falls_back_to_its_publish_record(): void
+    {
+        // live_name 칸을 넣기 전에 공개한 흐름 — 공개 이력의 이름, 이력도 없으면 지금 이름(예전 그대로)
+        $flow = Flow::factory()->create(['flow_key' => 'f_old', 'name' => '새 초안 이름', 'live_version' => 2, 'live_graph' => (object) ['nodes' => [], 'edges' => []], 'live_name' => null]);
+        FlowPublish::create(['bot_id' => $flow->bot_id, 'flow_key' => 'f_old', 'flow_name' => '첫 이름', 'version' => 1, 'memo' => '', 'published_at' => now()]);
+        FlowPublish::create(['bot_id' => $flow->bot_id, 'flow_key' => 'f_old', 'flow_name' => '공개한 이름', 'version' => 2, 'memo' => '', 'published_at' => now()]);
+        $name = fn (): string => collect(ReleaseSnapshot::content($flow->bot->fresh())['flows'])->firstWhere('id', 'f_old')['name'];
+        $this->assertSame('공개한 이름', $name());
+
+        FlowPublish::query()->where('flow_key', 'f_old')->delete();
+        $this->assertSame('새 초안 이름', $name(), '이력이 없으면 지금 이름');
+        $flow->update(['live_name' => '운영 이름']);
+        $this->assertSame('운영 이름', $name(), 'live_name 이 있으면 그것');
+    }
+
+    public function test_renaming_a_seeded_flow_draft_does_not_make_a_new_release(): void
+    {
+        $this->runtimeAccepts();
+        $this->seed(PrototypeSeeder::class);
+        $bot = Bot::findOrFail('b1');
+        $this->assertSame(0, Flow::where('bot_id', 'b1')->whereNotNull('live_version')->whereNull('live_name')->count(), '처음 데이터의 운영 흐름은 공개 이름을 가진다');
+        app(ReleasePublisher::class)->sync($bot, 'test');
+        $count = BotRelease::query()->where('bot_id', 'b1')->count();
+
+        $this->putJson('/api/v1/bots/b1/flows/f_change', ['name' => '예약 변경 초안'])->assertOk();
+        $this->assertSame($count, BotRelease::query()->where('bot_id', 'b1')->count(), '이름만 바꾼 초안은 새 릴리스를 만들지 않는다');
+        $names = array_column(ReleaseSnapshot::content($bot->fresh())['flows'], 'name');
+        $this->assertContains('예약 변경', $names);
+        $this->assertNotContains('예약 변경 초안', $names);
     }
 
     public function test_customer_name_is_saved_published_and_sent_only_when_set(): void

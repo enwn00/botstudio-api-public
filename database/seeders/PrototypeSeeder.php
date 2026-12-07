@@ -119,6 +119,8 @@ class PrototypeSeeder extends Seeder
                 'archived' => (bool) ($flowData->archived ?? false),
                 'graph' => $flowData->graph,
                 'live_version' => $flowData->live->ver ?? null,
+                // 공개할 때의 이름 — 비면 릴리스가 초안 이름을 써 이름만 바꿔도 새 릴리스가 생긴다
+                'live_name' => isset($flowData->live) ? $flowData->name : null,
                 'live_graph' => $flowData->live->graph ?? null,
                 'live_at' => isset($flowData->live) ? $this->time($flowData->live->at) : null,
                 'position' => $position,
@@ -182,7 +184,7 @@ class PrototypeSeeder extends Seeder
                 }
                 $flow = new Flow([
                     'bot_id' => $bot->id, 'flow_key' => $flowData->id, 'name' => $flowData->name, 'kind' => $flowData->kind, 'active' => (bool) $flowData->active, 'archived' => (bool) ($flowData->archived ?? false),
-                    'graph' => $flowData->graph, 'live_version' => $flowData->live->ver ?? null, 'live_graph' => $flowData->live->graph ?? null,
+                    'graph' => $flowData->graph, 'live_version' => $flowData->live->ver ?? null, 'live_name' => isset($flowData->live) ? $flowData->name : null, 'live_graph' => $flowData->live->graph ?? null,
                     'live_at' => isset($flowData->live) ? $this->time($flowData->live->at) : null, 'position' => ++$position,
                 ]);
                 $flow->save();

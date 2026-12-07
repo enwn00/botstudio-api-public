@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Bot;
 use App\Models\Flow;
+use App\Models\FlowPublish;
 use App\Models\KnowledgeDoc;
 
 /**
@@ -22,6 +23,7 @@ final class ReleaseSnapshot
         $bot->loadMissing('flows');
         $settings = BotSettings::merged($bot->name, $bot->settings);
         $nlu = BotNlu::thresholds($bot->nlu);
+        $publishedNames = self::publishedNames($bot);
 
         return [
             'name' => $bot->name,
@@ -44,8 +46,9 @@ final class ReleaseSnapshot
                 ->filter(fn (Flow $flow): bool => $flow->live_version !== null && ($flow->active || $flow->kind === Flow::MODULE))
                 ->map(fn (Flow $flow): array => [
                     'id' => $flow->flow_key,
-                    // 공개할 때의 이름 — 초안에서 이름만 바꿔도 고객에게는 공개해야 나간다
-                    'name' => $flow->live_name ?? $flow->name,
+                    // 공개할 때의 이름 — 초안에서 이름만 바꿔도 고객에게는 공개해야 나간다.
+                    // live_name 이 없는 흐름(그 칸을 넣기 전에 공개 · 처음 데이터 · 가져온 봇)은 그 판의 공개 이력 이름, 그것도 없으면 지금 이름
+                    'name' => $flow->live_name ?? $publishedNames["{$flow->flow_key}#{$flow->live_version}"] ?? $flow->name,
                     // 고객용 이름(공개할 때의 값) — 있을 때만 싣는다. 없는 흐름은 예전 릴리스와 내용이 같아 새 릴리스가 생기지 않는다
                     ...($flow->live_customer_name === null ? [] : ['customerName' => $flow->live_customer_name]),
                     'kind' => $flow->kind,
@@ -57,6 +60,23 @@ final class ReleaseSnapshot
                 'id' => $doc->doc_key, 'title' => (string) $doc->live_title, 'body' => (string) $doc->live_body, 'ver' => (int) $doc->live_version,
             ])->all()),
         ];
+    }
+
+    /**
+     * live_name 이 비어 있는 운영 흐름의 공개 이력 이름(「flow_key#판」 → 이름). 그런 흐름이 없으면 묻지 않는다.
+     *
+     * @return array<string, string>
+     */
+    private static function publishedNames(Bot $bot): array
+    {
+        $missing = $bot->flows->filter(fn (Flow $flow): bool => $flow->live_version !== null && $flow->live_name === null);
+        if ($missing->isEmpty()) {
+            return [];
+        }
+
+        return FlowPublish::query()->where('bot_id', $bot->id)->whereIn('flow_key', $missing->pluck('flow_key')->all())
+            ->get(['flow_key', 'version', 'flow_name'])
+            ->mapWithKeys(fn (FlowPublish $row): array => ["{$row->flow_key}#{$row->version}" => (string) $row->flow_name])->all();
     }
 
     /**
