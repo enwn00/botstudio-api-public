@@ -16,6 +16,7 @@ use App\Support\KnowledgeImporter;
 use App\Support\ReleasePublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * AI 봇 만들기의 도구 경로(AIB-C · AIB-26) — 대화 실행 서비스가 실행 하나에만 쓰는 토큰으로 부른다.
@@ -183,6 +184,16 @@ class AiAgentController extends Controller
     /** save_knowledge(새로) — 지식 문서를 초안으로 넣는다 */
     public function storeDoc(Request $request, Bot $bot, KnowledgeController $docs): JsonResponse
     {
+        // 같은 제목 문서가 있으면 — 이 실행이 넣은 초안이면 고치고, 아니면 거절한다(엔터티 · 인텐트 · 시나리오와 같은 규칙)
+        $title = trim($this->textField($this->jsonBody($request), 'title'));
+        $same = $title === '' ? null : $this->docTitled($bot, $title);
+        if ($same !== null) {
+            if (! $this->token($request)->made('docs', $same->doc_key)) {
+                $this->failWith('title', [$this->docExists($title)]);
+            }
+
+            return $docs->update($request, $bot, $same->doc_key)->response();
+        }
         $response = $docs->store($request, $bot);
         $key = (string) ($response->getData(true)['data']['id'] ?? '');
         if ($key !== '') {
@@ -195,7 +206,17 @@ class AiAgentController extends Controller
     /** save_knowledge(웹 주소 · PDF 주소) — 관리자 화면의 [웹 주소로 넣기]와 같은 길로 초안 문서를 만든다 */
     public function importDoc(Request $request, Bot $bot, KnowledgeController $docs, KnowledgeImporter $importer): JsonResponse
     {
-        $response = $docs->importUrl($request, $bot, $importer);
+        // 가져온 제목이 이미 있는 문서와 같으면 새 문서를 남기지 않고 거절한다(가져온 뒤에야 제목을 안다)
+        $response = DB::transaction(function () use ($request, $bot, $docs, $importer): JsonResponse {
+            $response = $docs->importUrl($request, $bot, $importer);
+            $made = $response->getData(true)['data'] ?? [];
+            $title = trim((string) ($made['title'] ?? ''));
+            if ($title !== '' && KnowledgeDoc::query()->where('bot_id', $bot->id)->where('doc_key', '!=', (string) ($made['id'] ?? ''))->where('title', $title)->exists()) {
+                $this->failWith('title', [$this->docExists($title)]);
+            }
+
+            return $response;
+        });
         $key = (string) ($response->getData(true)['data']['id'] ?? '');
         if ($key !== '') {
             $this->token($request)->remember('docs', $key);
@@ -273,6 +294,16 @@ class AiAgentController extends Controller
         abort_unless($token instanceof AiAgentToken, 401);
 
         return $token;
+    }
+
+    private function docTitled(Bot $bot, string $title): ?KnowledgeDoc
+    {
+        return KnowledgeDoc::query()->where('bot_id', $bot->id)->where('title', $title)->orderBy('id')->first();
+    }
+
+    private function docExists(string $title): string
+    {
+        return "이미 있는 지식 문서 「{$title}」는 관리자가 고칩니다. 새 문서만 더할 수 있습니다(같은 제목이면 이 실행이 넣은 초안만 고칩니다).";
     }
 
     private function onlyMade(Request $request, string $kind, string $key, string $label): void

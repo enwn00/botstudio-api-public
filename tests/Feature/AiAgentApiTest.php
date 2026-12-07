@@ -244,6 +244,38 @@ class AiAgentApiTest extends TestCase
         $this->assertSame('본문', $theirs->fresh()->body);
     }
 
+    public function test_a_doc_with_an_existing_title_is_refused_unless_this_run_made_it(): void
+    {
+        [$bot, $plain] = $this->botWithToken();
+        KnowledgeDoc::query()->create(['bot_id' => $bot->id, 'doc_key' => 'theirs', 'title' => '환불 규정', 'body' => '관리자 본문']);
+        $base = "/api/v1/ai-agent/bots/{$bot->id}";
+
+        // 관리자 문서(또는 앞 실행이 넣은 문서)와 같은 제목 — 거절, 새 문서도 생기지 않는다
+        $this->agent('POST', "{$base}/knowledge", $plain, ['title' => ' 환불 규정 ', 'body' => '새 본문'])->assertUnprocessable()
+            ->assertJsonPath('errors.title.0', '이미 있는 지식 문서 「환불 규정」는 관리자가 고칩니다. 새 문서만 더할 수 있습니다(같은 제목이면 이 실행이 넣은 초안만 고칩니다).');
+        $this->assertSame(1, KnowledgeDoc::query()->where('bot_id', $bot->id)->count());
+        $this->assertSame('관리자 본문', KnowledgeDoc::query()->where('doc_key', 'theirs')->value('body'));
+
+        // 이 실행이 넣은 초안과 같은 제목 — 그 초안을 고친다(문서가 늘지 않는다)
+        $made = $this->agent('POST', "{$base}/knowledge", $plain, ['title' => '배송 안내', 'body' => '이틀'])->assertCreated()->json('data');
+        $again = $this->agent('POST', "{$base}/knowledge", $plain, ['title' => '배송 안내', 'body' => '사흘'])->assertOk()->json('data');
+        $this->assertSame($made['id'], $again['id']);
+        $this->assertSame('사흘', KnowledgeDoc::query()->where('doc_key', $made['id'])->value('body'));
+        $this->assertSame(2, KnowledgeDoc::query()->where('bot_id', $bot->id)->count());
+    }
+
+    public function test_url_import_with_an_existing_title_leaves_no_doc(): void
+    {
+        [$bot, $plain] = $this->botWithToken();
+        KnowledgeDoc::query()->create(['bot_id' => $bot->id, 'doc_key' => 'theirs', 'title' => '이용 안내', 'body' => '관리자 본문']);
+        config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => self::SECRET]);
+        Http::fake(['runtime.test/internal/knowledge/import-url' => Http::response(['title' => '이용 안내', 'body' => '환불은 7일 안에', 'url' => 'https://example.com/guide', 'truncated' => false])]);
+
+        $this->agent('POST', "/api/v1/ai-agent/bots/{$bot->id}/knowledge/url", $plain, ['url' => 'https://example.com/guide'])->assertUnprocessable()
+            ->assertJsonPath('errors.title.0', '이미 있는 지식 문서 「이용 안내」는 관리자가 고칩니다. 새 문서만 더할 수 있습니다(같은 제목이면 이 실행이 넣은 초안만 고칩니다).');
+        $this->assertSame(1, KnowledgeDoc::query()->where('bot_id', $bot->id)->count());
+    }
+
     public function test_evals_are_appended_without_touching_existing_ones(): void
     {
         [$bot, $plain] = $this->botWithToken();
