@@ -35,6 +35,7 @@ final class ReleaseSnapshot
                 'examples' => array_column($intent['examples'], 'text'),
                 'slots' => $intent['slots'],
                 'answer' => $intent['answer'],
+                ...(isset($intent['refuse']) ? ['refuse' => true] : []),
             ], BotNlu::forChat($bot->intents ?? [])),
             'entities' => BotNlu::normalizeEntities($bot->entities ?? []),
             'flows' => $bot->flows
@@ -89,6 +90,7 @@ final class ReleaseSnapshot
                 'examples' => array_column($intent['examples'], 'text'),
                 'slots' => $intent['slots'],
                 'answer' => $intent['answer'],
+                ...(isset($intent['refuse']) ? ['refuse' => true] : []),
             ], BotNlu::fromStored($bot->intents ?? []));
         }
         $flows = $draftFlows ?? $bot->flows->map(fn (Flow $flow): array => [
