@@ -26,7 +26,7 @@ final class ReleaseSnapshot
         return [
             'name' => $bot->name,
             'channels' => array_values($bot->channels ?? []),
-            'skin' => $settings['skin'],
+            'skin' => self::skinWithLogo($bot, $settings['skin']),
             'intro' => $settings['intro'],
             'tools' => $settings['tools'],
             'nlu' => ['ok' => $nlu['ok'], 'ask' => $nlu['ask']],
@@ -110,5 +110,23 @@ final class ReleaseSnapshot
     {
         // botCreatedAt: 봇을 만든 때 — 챗봇 목록을 관리자 목록과 같은 순서(만든 때 → id)로 놓는 데 쓴다. 내용(content)에 넣지 않아 이 값 때문에 새 릴리스가 생기지 않는다
         return ['botId' => $bot->id, 'release' => $number, 'createdAt' => now()->toIso8601String(), 'botCreatedAt' => $bot->created_at?->toIso8601String(), 'reason' => $reason, ...$content];
+    }
+
+    /**
+     * 스킨의 로고 — 그림(base64)까지 실어 대화 실행 서비스가 채팅 화면에 내준다. 그림이 없거나 해시가 다르면 로고를 뺀다
+     *
+     * @param  array<string, mixed>  $skin
+     * @return array<string, mixed>
+     */
+    private static function skinWithLogo(Bot $bot, array $skin): array
+    {
+        $meta = BotLogoImage::metaOf(['skin' => $skin]);
+        unset($skin['logo']);
+        $logo = $meta === null ? null : $bot->logo;
+        if ($meta !== null && $logo !== null && $logo->hash === $meta['hash']) {
+            $skin['logo'] = [...$meta, 'data' => $logo->data];
+        }
+
+        return $skin;
     }
 }

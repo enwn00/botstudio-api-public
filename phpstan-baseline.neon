@@ -7,18 +7,6 @@ parameters:
 			path: app/Http/Controllers/Api/BotController.php
 
 		-
-			message: '#^Call to function is_array\(\) with null will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: app/Http/Controllers/Api/BotController.php
-
-		-
-			message: '#^Offset ''tools'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Http/Controllers/Api/BotController.php
-
-		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Flow\)\: bool given\.$#'
 			identifier: argument.type
 			count: 1
@@ -79,12 +67,6 @@ parameters:
 			path: app/Http/Controllers/Api/BotController.php
 
 		-
-			message: '#^Property App\\Models\\Bot\:\:\$settings \(string\|null\) does not accept array\<string, array\<string, mixed\>\>\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: app/Http/Controllers/Api/BotController.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:published\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -110,12 +92,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Flow\)\: bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/FlowController.php
-
-		-
-			message: '#^Parameter \#1 \$settings of static method App\\Support\\GraphValidator\:\:botToolInputs\(\) expects array\|null, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/FlowController.php
@@ -175,12 +151,6 @@ parameters:
 			path: app/Http/Resources/BotResource.php
 
 		-
-			message: '#^Parameter \#2 \$saved of static method App\\Support\\BotSettings\:\:merged\(\) expects array\<string, mixed\>\|null, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Resources/BotResource.php
-
-		-
 			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: object, live\: array\{ver\: int, graph\: object, at\: string\}\|null, updated\: string, \.\.\.\} but returns array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, graph\: string\|null, at\: string\}\|null, updated\: string, \.\.\.\}\.$#'
 			identifier: return.type
 			count: 1
@@ -230,12 +200,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{key\: string, name\: string, kind\: string, active\: bool, live\: string\|null\}, Closure\(App\\Models\\Flow\)\: array\{key\: string, name\: string, kind\: string, active\: bool, live\: string\|null\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/Drafting/ScenarioDrafter.php
-
-		-
-			message: '#^Parameter \#1 \$settings of static method App\\Support\\GraphValidator\:\:botToolInputs\(\) expects array\|null, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Support/Drafting/ScenarioDrafter.php
@@ -308,12 +272,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$saved of static method App\\Support\\BotNlu\:\:thresholds\(\) expects array\<string, mixed\>\|null, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/ReleaseSnapshot.php
-
-		-
-			message: '#^Parameter \#2 \$saved of static method App\\Support\\BotSettings\:\:merged\(\) expects array\<string, mixed\>\|null, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Support/ReleaseSnapshot.php

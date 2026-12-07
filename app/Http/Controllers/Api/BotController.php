@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\BotResource;
 use App\Models\Bot;
 use App\Models\Flow;
+use App\Support\BotLogoImage;
 use App\Support\BotNlu;
 use App\Support\BotSettings;
 use App\Support\ChoiceRules;
@@ -48,7 +49,11 @@ class BotController extends Controller
         $this->failIfAny('entities', BotNlu::entityErrors($entities));
         $this->failIfAny('intents', BotNlu::intentErrors($intents, $entities));
 
-        $bot = DB::transaction(function () use ($body, $name, $flows, $intents, $entities) {
+        // 새 봇(복사 포함)에는 로고를 싣지 않는다 — 로고는 올리기 API 로만 넣는다
+        $settings = $this->settingsFrom($body);
+        $settings = $settings === null ? null : BotLogoImage::keep($settings, null);
+
+        $bot = DB::transaction(function () use ($body, $name, $flows, $intents, $entities, $settings) {
             $bot = Bot::create([
                 'id' => 'b'.Str::lower(Str::random(10)),
                 'name' => $name,
@@ -60,7 +65,7 @@ class BotController extends Controller
                 'nlu' => [...BotNlu::thresholds(null), 'trainedAt' => now()->toIso8601String()],
                 'contexts' => $this->toArray($body->contexts ?? []),
                 'evals' => $this->toArray($body->evals ?? []),
-                'settings' => $this->settingsFrom($body),
+                'settings' => $settings,
             ]);
             foreach (array_values($flows) as $position => $flow) {
                 $live = $flow->live ?? null;
@@ -115,7 +120,8 @@ class BotController extends Controller
             if (! array_key_exists('tools', $next) && is_array($bot->settings['tools'] ?? null)) {
                 $next['tools'] = $bot->settings['tools'];
             }
-            $bot->settings = $next;
+            // 로고는 올리기 · 지우기 API 로만 바뀐다 — 보낸 스킨에 있어도 버리고 서버의 것을 둔다
+            $bot->settings = BotLogoImage::keep($next, $bot->settings);
         }
         $bot->save();
         // 고객에게 나가는 내용(이름 · 스킨 · 인트로 · 엔터티 · 추론 기준)이 바뀌었을 때만 새 릴리스가 생긴다

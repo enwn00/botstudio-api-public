@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AiDraftController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BotController;
+use App\Http\Controllers\Api\BotLogoController;
 use App\Http\Controllers\Api\ContextController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\DemoController;
@@ -30,6 +31,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/bots', [BotController::class, 'store']);
         Route::patch('/bots/{bot}', [BotController::class, 'update']);
         Route::post('/bots/{bot}/train', [BotController::class, 'train']);
+        Route::get('/bots/{bot}/logo', [BotLogoController::class, 'show']);
+        Route::post('/bots/{bot}/logo', [BotLogoController::class, 'store']);
+        Route::delete('/bots/{bot}/logo', [BotLogoController::class, 'destroy']);
         Route::get('/bots/{bot}/contexts/usage', [ContextController::class, 'usage']);
         Route::delete('/bots/{bot}/contexts/{name}', [ContextController::class, 'destroy']);
 

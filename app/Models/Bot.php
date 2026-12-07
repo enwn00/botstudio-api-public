@@ -6,7 +6,12 @@ use Database\Factories\BotFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * @property array<string, mixed>|null $settings 챗봇 페이지 설정(스킨 · 인트로 · 도구). 비어 있으면 기본값
+ * @property-read BotLogo|null $logo
+ */
 class Bot extends Model
 {
     /** @use HasFactory<BotFactory> */
@@ -30,6 +35,12 @@ class Bot extends Model
             'settings' => 'array',
             'created_on' => 'date',
         ];
+    }
+
+    /** @return HasOne<BotLogo, $this> */
+    public function logo(): HasOne
+    {
+        return $this->hasOne(BotLogo::class);
     }
 
     public function flows(): HasMany
