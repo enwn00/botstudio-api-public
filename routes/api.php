@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\PreviewController;
 use App\Http\Controllers\Api\RegressionController;
 use App\Http\Controllers\Api\ReleaseController;
 use App\Http\Middleware\AuthenticateAiAgent;
+use App\Http\Middleware\RequireAiAgentConfirmed;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -119,13 +120,17 @@ Route::prefix('v1')->group(function (): void {
         ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, PreventRequestForgery::class])
         ->group(function (): void {
             Route::get('/', [AiAgentController::class, 'show']);
-            Route::post('/entities', [AiAgentController::class, 'addEntities']);
-            Route::post('/intents', [AiAgentController::class, 'addIntents']);
-            Route::post('/flows', [AiAgentController::class, 'storeFlow']);
-            Route::put('/flows/{flowKey}', [AiAgentController::class, 'updateFlow']);
-            Route::post('/knowledge', [AiAgentController::class, 'storeDoc']);
-            Route::put('/knowledge/{docKey}', [AiAgentController::class, 'updateDoc']);
-            Route::post('/evals', [AiAgentController::class, 'addEvals']);
+            Route::get('/knowledge/{docKey}', [AiAgentController::class, 'showDoc']);
+            // 쓰기 — 관리자가 계획을 확인한 실행만(AIB-12)
+            Route::middleware(RequireAiAgentConfirmed::class)->group(function (): void {
+                Route::post('/entities', [AiAgentController::class, 'addEntities']);
+                Route::post('/intents', [AiAgentController::class, 'addIntents']);
+                Route::post('/flows', [AiAgentController::class, 'storeFlow']);
+                Route::put('/flows/{flowKey}', [AiAgentController::class, 'updateFlow']);
+                Route::post('/knowledge', [AiAgentController::class, 'storeDoc']);
+                Route::put('/knowledge/{docKey}', [AiAgentController::class, 'updateDoc']);
+                Route::post('/evals', [AiAgentController::class, 'addEvals']);
+            });
             Route::post('/evals/run', [AiAgentController::class, 'runEvals']);
             Route::post('/preview/sessions', [PreviewController::class, 'start']);
             Route::post('/preview/sessions/{sessionId}/input', [PreviewController::class, 'input']);

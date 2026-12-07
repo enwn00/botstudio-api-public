@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\RequireAiAgentConfirmed;
 use App\Models\AiAgentToken;
 use App\Models\Bot;
 use App\Models\BotRelease;
@@ -35,11 +36,18 @@ class AiAgentApiTest extends TestCase
         'edges' => [['id' => 'e1', 'from' => 'n1', 'port' => '다음', 'to' => 'n2']],
     ];
 
-    /** @return array{0: Bot, 1: string, 2: AiAgentToken} */
-    private function botWithToken(): array
+    /**
+     * 기본은 관리자가 계획을 확인한 실행의 토큰(쓰기가 열림)
+     *
+     * @return array{0: Bot, 1: string, 2: AiAgentToken}
+     */
+    private function botWithToken(bool $confirmed = true): array
     {
         $bot = Bot::factory()->create();
         [$token, $plain] = AiAgentToken::issue($bot);
+        if ($confirmed) {
+            $token->forceFill(['confirmed_at' => now()])->save();
+        }
 
         return [$bot, $plain, $token];
     }
@@ -90,6 +98,61 @@ class AiAgentApiTest extends TestCase
         $this->agent('GET', "/api/v1/ai-agent/bots/{$bot->id}", $plain)->assertUnauthorized();
         $token->forceFill(['expires_at' => now()->addHour(), 'revoked_at' => now()])->save();
         $this->agent('GET', "/api/v1/ai-agent/bots/{$bot->id}", $plain)->assertUnauthorized();
+    }
+
+    public function test_writes_are_refused_until_the_admin_confirms_the_plan_but_reads_work(): void
+    {
+        [$bot, $plain, $token] = $this->botWithToken(confirmed: false);
+        $base = "/api/v1/ai-agent/bots/{$bot->id}";
+        $before = [$bot->entities, $bot->intents, $bot->evals];
+        $graph = ['nodes' => [['id' => 'n1', 'type' => 'start', 'title' => '시작', 'cfg' => ['intent' => '환불 요청'], 'x' => 0, 'y' => 0]], 'edges' => []];
+        $writes = [
+            ['POST', '/entities', ['entities' => [['id' => 'order_no', 'name' => '주문번호', 'type' => 'regex', 'values' => [], 'pattern' => '[0-9]+', 'desc' => '']]]],
+            ['POST', '/intents', ['intents' => [['name' => '환불 요청', 'desc' => '', 'examples' => ['환불'], 'answer' => '', 'slots' => []]]]],
+            ['POST', '/flows', ['id' => 'ai_x', 'name' => '환불', 'kind' => 'scenario', 'graph' => $graph]],
+            ['PUT', '/flows/ai_x', ['name' => '환불', 'graph' => $graph]],
+            ['POST', '/knowledge', ['title' => '환불 규정', 'body' => '7일 안에']],
+            ['PUT', '/knowledge/k1', ['title' => '환불 규정', 'body' => '7일 안에']],
+            ['POST', '/evals', ['evals' => [['환불', '환불 요청']]]],
+        ];
+        foreach ($writes as [$method, $path, $body]) {
+            $this->agent($method, $base.$path, $plain, $body)->assertStatus(409)->assertJsonPath('message', RequireAiAgentConfirmed::MESSAGE);
+        }
+        $bot->refresh();
+        $this->assertSame($before, [$bot->entities, $bot->intents, $bot->evals]);
+        $this->assertSame(0, Flow::query()->where('bot_id', $bot->id)->count());
+        $this->assertSame(0, KnowledgeDoc::query()->where('bot_id', $bot->id)->count());
+
+        // 읽기는 확인 전에도 된다
+        $this->agent('GET', $base, $plain)->assertOk();
+        $doc = KnowledgeDoc::query()->create(['bot_id' => $bot->id, 'doc_key' => 'k1', 'title' => '배송 안내', 'body' => '이틀 안에 보냅니다.', 'position' => 0]);
+        $this->agent('GET', $base.'/knowledge/k1', $plain)->assertOk()->assertJson(['data' => ['id' => 'k1', 'title' => '배송 안내', 'body' => '이틀 안에 보냅니다.', 'published' => false]]);
+        $this->agent('GET', $base.'/knowledge/nope', $plain)->assertNotFound();
+        $other = Bot::factory()->create();
+        KnowledgeDoc::query()->create(['bot_id' => $other->id, 'doc_key' => 'k2', 'title' => '남의 문서', 'body' => '비밀', 'position' => 0]);
+        $this->agent('GET', $base.'/knowledge/k2', $plain)->assertNotFound();
+        $this->assertNotNull($doc->id);
+
+        // 확인하면 열린다
+        $token->forceFill(['confirmed_at' => now()])->save();
+        $this->agent('POST', $base.'/entities', $plain, $writes[0][2])->assertOk();
+    }
+
+    public function test_rotating_keeps_what_the_run_made_and_its_confirmation_but_retires_the_old_text(): void
+    {
+        [$bot, $plain, $token] = $this->botWithToken();
+        $token->remember('flows', 'ai_x');
+        $fresh = $token->rotate();
+        $this->assertNotSame($plain, $fresh);
+        $this->agent('GET', "/api/v1/ai-agent/bots/{$bot->id}", $plain)->assertUnauthorized();
+        $this->agent('GET', "/api/v1/ai-agent/bots/{$bot->id}", $fresh)->assertOk();
+        $token->refresh();
+        $this->assertTrue($token->made('flows', 'ai_x'));
+        $this->assertNotNull($token->confirmed_at);
+        // 회수된 토큰도 이어 가기에서 다시 살아난다
+        $token->revoke();
+        $again = $token->rotate();
+        $this->agent('GET', "/api/v1/ai-agent/bots/{$bot->id}", $again)->assertOk();
     }
 
     public function test_the_token_is_stored_only_as_a_hash(): void

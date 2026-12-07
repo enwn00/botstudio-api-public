@@ -162,6 +162,17 @@ class AiAgentController extends Controller
     }
 
     /** save_knowledge(새로) — 지식 문서를 초안으로 넣는다 */
+    /** read_doc — 지식 문서 하나의 제목 · 초안 본문(관리자가 넘긴 자료를 읽을 때). 읽기라 확인 전에도 된다 */
+    public function showDoc(Bot $bot, string $docKey): JsonResponse
+    {
+        $doc = KnowledgeDoc::query()->where('bot_id', $bot->id)->where('doc_key', $docKey)->first();
+        if ($doc === null) {
+            return response()->json(['message' => '문서를 찾을 수 없습니다.'], 404);
+        }
+
+        return response()->json(['data' => ['id' => $doc->doc_key, 'title' => $doc->title, 'body' => $doc->body, 'published' => $doc->live_version !== null]]);
+    }
+
     public function storeDoc(Request $request, Bot $bot, KnowledgeController $docs): JsonResponse
     {
         $response = $docs->store($request, $bot);
