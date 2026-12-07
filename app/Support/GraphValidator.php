@@ -20,6 +20,7 @@ final class GraphValidator
         'reservation_change' => ['예약번호', '바꿀 이용일시'],
         'reservation_create' => ['회원번호', '지점', '회의실 종류', '이용일', '시작 시간'],
         'sample_coupon' => ['쿠폰 번호'],
+        'sample_company' => [],
         'sample_regions' => [],
         'sample_branches' => ['지역'],
         'sample_dates' => ['지점'],

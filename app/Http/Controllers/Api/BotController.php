@@ -79,6 +79,8 @@ class BotController extends Controller
                     'archived' => (bool) ($flow->archived ?? false),
                     'graph' => $flow->graph,
                     'live_version' => $live ? (int) $live->ver : null,
+                    // 공개할 때의 이름 — 내보낸 봇에 공개본 이름이 있으면 그것, 없으면 지금 이름
+                    'live_name' => $live ? mb_substr(is_string($live->name ?? null) && $live->name !== '' ? $live->name : (string) $flow->name, 0, 80) : null,
                     'live_graph' => $live ? $live->graph : null,
                     'live_customer_name' => $live && is_string($flow->customerName ?? null) && trim($flow->customerName) !== '' ? mb_substr(trim($flow->customerName), 0, 40) : null,
                     'live_at' => $live ? now() : null,

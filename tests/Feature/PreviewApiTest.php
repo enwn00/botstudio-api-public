@@ -167,6 +167,16 @@ class PreviewApiTest extends TestCase
             && $request['tool'] === 'shop_search' && $request['inputs'] === ['검색어' => '코트']);
     }
 
+    public function test_tool_trial_passes_the_response_view_through_like_the_options_trial(): void
+    {
+        // 제출 시 검증 · 단계 검증 설정의 [시험 호출] — 출처 시험 호출과 같은 status · body · bodyCut
+        $this->runtimeAnswers(['result' => '성공', 'vars' => [], 'status' => 200, 'body' => ['result' => 'OK', 'company' => ['name' => '주식회사 가람']], 'bodyCut' => true]);
+        $flow = Flow::factory()->create();
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/tool", ['tool' => 'sample_company', 'inputs' => ['회사명' => '(주)가람']])
+            ->assertOk()->assertJsonPath('data.status', 200)->assertJsonPath('data.body.company.name', '주식회사 가람')->assertJsonPath('data.bodyCut', true);
+    }
+
     public function test_options_trial_sends_the_field_and_inputs_with_saved_settings(): void
     {
         $this->runtimeAnswers(['state' => 'ok', 'count' => 2, 'choices' => [['value' => 'GN', 'label' => '강남점']]]);

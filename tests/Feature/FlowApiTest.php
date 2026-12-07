@@ -44,7 +44,7 @@ class FlowApiTest extends TestCase
         $this->assertSame(4, $change['live']['ver']);
         $this->assertSame('12/07 10:30', $change['live']['at']);
         $this->assertFalse($change['archived']);
-        $this->assertSame('예약 변경', $response->json('data.0.history.0.flow'));
+        $this->assertSame('입주 상담 신청', $response->json('data.0.history.0.flow'));
     }
 
     public function test_seeded_branch_tour_uses_the_list_and_web_nodes_and_can_be_published_again(): void
@@ -86,9 +86,10 @@ class FlowApiTest extends TestCase
             $this->assertSame([], $types($key, 'handoff'), $key);
             $this->assertSame(['f_handoff'], array_values(array_unique(array_map(fn (array $n): string => $n['cfg']['flow'], array_filter($types($key, 'jump'), fn (array $n): bool => $n['cfg']['flow'] === 'f_handoff')))), $key);
         }
-        // 꺼진 예시 흐름은 보관해 두었다
-        $this->assertTrue($flows['f_change_list']['archived']);
-        $this->assertFalse($flows['f_change_list']['active']);
+        // 폼 안 목록 예시는 따로 둔 인텐트로 켜 두었다(4-FM, 원래 「예약 변경」과 함께 운영)
+        $this->assertFalse($flows['f_change_list']['archived']);
+        $this->assertTrue($flows['f_change_list']['active']);
+        $this->assertSame(1, $flows['f_change_list']['live']['ver']);
 
         // 보관하지 않은 공개 흐름은 모두 고치지 않고 다시 공개할 수 있다(공개 검사 오류 0)
         foreach ($flows->reject(fn (array $f): bool => $f['archived'] || $f['live'] === null) as $key => $flow) {
@@ -186,7 +187,7 @@ class FlowApiTest extends TestCase
         }
         // 처음 데이터의 입력 폼 설정이 저장 · 공개 규칙(FormRules)을 통과한다
         $this->postJson('/api/v1/bots/b1/flows/f_move_in/publish', ['memo' => '다시 공개'])
-            ->assertOk()->assertJsonPath('data.flow.live.ver', 2);
+            ->assertOk()->assertJsonPath('data.flow.live.ver', 3);
     }
 
     public function test_publish_adds_version_and_history_without_touching_previous_draft(): void
