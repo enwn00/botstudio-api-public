@@ -42,15 +42,24 @@ class FlowVersionController extends Controller
     {
         $flow = $this->findFlow($bot, $flowKey);
         $graph = $this->graphOf($bot, $flow, $version);
-        // 운영 중인 판은 운영 값이 곧 그 판이다(이 칸을 넣기 전에 공개했어도)
-        $customerName = $version === $flow->live_version
+
+        return response()->json(['data' => ['ver' => $version, 'customerName' => $this->customerNameOf($bot, $flow, $version), 'graph' => $graph]]);
+    }
+
+    /** 판의 고객용 이름 — 운영 중인 판은 운영 값이 곧 그 판이다(이 칸을 넣기 전에 공개했어도). 없으면 null */
+    private function customerNameOf(Bot $bot, Flow $flow, int $version): ?string
+    {
+        $name = $version === $flow->live_version
             ? $flow->live_customer_name
             : $this->publishes($bot, $flow)->where('version', $version)->value('customer_name');
 
-        return response()->json(['data' => ['ver' => $version, 'customerName' => $customerName, 'graph' => $graph]]);
+        return is_string($name) ? $name : null;
     }
 
-    /** 이전 판을 초안으로 — 지금 초안을 그 판의 그래프로 바꾼다(저장과 같은 검사를 거친다). 공개는 따로 한다 */
+    /**
+     * 이전 판을 초안으로 — 지금 초안을 그 판의 그래프와 고객용 이름으로 바꾼다(저장과 같은 검사를 거친다). 공개는 따로 한다.
+     * 고객용 이름이 남지 않은 판(칸을 넣기 전에 공개했거나 비어 있던 판)은 초안의 고객용 이름을 그대로 둔다 — 모르는 값으로 지우지 않는다
+     */
     public function restore(Bot $bot, string $flowKey, int $version): FlowResource
     {
         $flow = $this->findFlow($bot, $flowKey);
@@ -60,6 +69,10 @@ class FlowVersionController extends Controller
             $this->failWith('graph', ["v{$version}을 초안으로 되돌릴 수 없습니다. 그 뒤로 바뀐 것과 맞지 않습니다: ".implode(' / ', array_slice($errors, 0, 3))]);
         }
         $flow->setAttribute('graph', $graph);
+        $customerName = $this->customerNameOf($bot, $flow, $version);
+        if ($customerName !== null) {
+            $flow->customer_name = $customerName;
+        }
         $flow->save();
 
         return new FlowResource($flow);
