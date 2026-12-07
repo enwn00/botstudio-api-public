@@ -16,6 +16,9 @@ class SetRulesTest extends TestCase
         foreach ($cases as $case) {
             $this->assertSame($case->errors, SetRules::errors($case->node, '「T」'), $case->name);
         }
+        foreach (json_decode((string) file_get_contents(__DIR__.'/set-rules.json'))->startSlots as $case) {
+            $this->assertSame($case->warning, SetRules::startSlotWarning($case->node, '「T」', $case->slots), $case->name);
+        }
     }
 
     public function test_save_errors_include_the_set_lines_and_the_entry_clear_but_not_the_old_shape(): void

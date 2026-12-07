@@ -22,11 +22,29 @@ class SetRules
         $errors = ($node->type ?? '') === 'set' ? self::lineErrors($node->cfg ?? null, $T) : [];
         if (property_exists($node, 'clear')) {
             $errors = [...$errors, ...(($node->type ?? '') === 'start'
-                ? ["{$T}: 시작 노드에는 「들어갈 때 비우기」를 둘 수 없습니다 — 시작 다음 노드에 두세요"]
+                ? ["{$T}: 시작 노드에는 「들어갈 때 비우기」를 둘 수 없습니다 — 시작 다음 노드에 두세요(시작 슬롯은 남길 이름에 넣으세요)"]
                 : self::clearErrors($node->clear, "{$T} 들어갈 때 비우기"))];
         }
 
         return $errors;
+    }
+
+    /**
+     * 시작 노드의 선이 바로 닿는 노드의 들어갈 때 비우기(이 흐름 값 · 시스템 값 빼고 전부)가 시작 인텐트 슬롯까지 지우면 경고 문장, 아니면 null.
+     * rules.ts(startSlotWarning)와 같은 문장이다. 이 서비스의 저장 검사는 막는 오류만 돌려주므로 저장을 막지 않는다(경고는 관리자 화면의 문제 탭이 보인다).
+     *
+     * @param  list<string>  $slots  시작 인텐트의 슬롯 이름
+     */
+    public static function startSlotWarning(object $node, string $T, array $slots): ?string
+    {
+        $clear = ($node->type ?? '') !== 'start' && property_exists($node, 'clear') ? $node->clear : null;
+        if (! is_object($clear) || ! in_array($clear->scope ?? null, ['flow', 'all'], true)) {
+            return null;
+        }
+        $keep = is_array($clear->keep ?? null) ? $clear->keep : [];
+        $lost = array_values(array_filter($slots, fn (string $k): bool => ! in_array($k, $keep, true)));
+
+        return $lost === [] ? null : "{$T}에 들어갈 때 비우기가 시작 슬롯(".implode(', ', $lost).')도 지웁니다 — 남기려면 남길 이름에 넣으세요';
     }
 
     /** @return list<string> 값 설정 줄 — 새 모양(lines)만 본다 */
@@ -89,7 +107,7 @@ class SetRules
             if (! is_string($key) || preg_match(self::KEY, $key) !== 1) {
                 $errors[] = "{$W}: {$what} 「{$text}」 — 저장 이름 규칙(영문 소문자로 시작)에 맞지 않습니다";
             } elseif ($named && str_starts_with($key, 'sys_')) {
-                $errors[] = "{$W}: 「{$key}」는 시스템 값이라 비울 수 없습니다";
+                $errors[] = "{$W}: 「{$key}」".Josa::eunneun($key).' 시스템 값이라 비울 수 없습니다';
             }
         }
 
