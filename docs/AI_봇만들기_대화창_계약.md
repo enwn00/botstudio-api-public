@@ -9,9 +9,8 @@
 [자료 넣기] ──▶ POST …/ai-builder/materials   (자료마다 한 번, 지식 문서 초안이 됨)
 [보내기]   ──▶ POST …/ai-builder/runs          (문장 + 자료 문서 키)
                  running(planning) ─ 에이전트가 읽고 show_plan ─▶ waiting(confirm)  ← 계획 카드
-[이대로 만들기] ▶ POST …/runs/{id}/confirm      ─▶ running(building) ─▶ waiting(reply) + 끝 보고
+[이대로 만들기] ▶ POST …/runs/{id}/confirm      ─▶ running(building) ─▶ ended(done) + 끝 보고
 [고쳐 줘]      ▶ POST …/runs/{id}/messages     ─▶ running(planning) ─▶ waiting(confirm) (계획 다시)
-[이어 말하기]  ▶ POST …/runs/{id}/messages     ─▶ running(building) ─▶ waiting(reply) + 끝 보고
 [멈추기]       ▶ POST …/runs/{id}/stop         ─▶ ended(cancelled) (저장한 초안은 남음)
 진행 보기      ◀ GET  …/runs/{id}?after={seq}  (돌 동안 1~2초마다)
 ```
@@ -78,7 +77,7 @@
 } }
 ```
 - `plan` 은 계획이 나오기 전 `null`. `stop` 은 `ended` 일 때만 `{reason, message, category?, status?}`(AIB-B 의 멈춤 까닭 그대로).
-- `report` 는 만들기 차례가 끝날 때마다(`waitingFor=reply`) 새로 채워진다(2.5).
+- `report` 는 만들기 차례가 끝나면 채워지고, 그 실행은 `ended` + `stop.reason=done` 으로 닫힌다(2.5). 더 고칠 것은 새 실행(2.2)으로 보낸다. 예전에 `waiting(reply)` + 끝 보고로 남은 기록도 `ended(done)` 으로 읽힌다.
 - 다른 봇의 실행 id 는 404.
 
 ### 2.4 진행 줄(events)
@@ -123,7 +122,7 @@
 ```json
 { "text": "인텐트에 배송 문의도 넣어 줘", "materials": ["…"] }
 ```
-`status=waiting` 일 때만. 확인 전(`phase=planning`)이면 「고쳐 줘」(계획을 다시 세움), 만들기 뒤(`phase=building`)면 이어 말하기. 말은 단계를 바꾸지 않는다 — 단계를 바꾸는 것은 확인(2.6)뿐이다. 202 `{data: RunView}`(`events` 는 비어 있을 수 있으니 이어서 2.3 을 읽는다). 422: 빈 말 · 없는 자료 키. 409: 도는 중 · 끝남.
+`status=waiting` 일 때만. 확인 전(`phase=planning`)이면 「고쳐 줘」(계획을 다시 세움), 만들기 중(`phase=building`) 에이전트가 물어 기다리면 이어 말하기. 끝 보고를 낸 실행은 닫혀 있어 409 다. 말은 단계를 바꾸지 않는다 — 단계를 바꾸는 것은 확인(2.6)뿐이다. 202 `{data: RunView}`(`events` 는 비어 있을 수 있으니 이어서 2.3 을 읽는다). 422: 빈 말 · 없는 자료 키. 409: 도는 중 · 끝남.
 
 ### 2.8 `POST /runs/{id}/stop` — 멈추기(AIB-14)
 
