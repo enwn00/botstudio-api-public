@@ -16,13 +16,15 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class FlowResource extends JsonResource
 {
     /**
-     * @return array{id: string, name: string, kind: string, active: bool, archived: bool, graph: object, live: ?array{ver: int, graph: object, at: string}, updated: string, rev: string}
+     * @return array{id: string, name: string, customerName: ?string, kind: string, active: bool, archived: bool, graph: object, live: ?array{ver: int, graph: object, at: string}, updated: string, rev: string}
      */
     public function toArray(Request $request): array
     {
         return [
             'id' => $this->flow_key,
             'name' => $this->name,
+            // 고객용 이름 — 흐름 전환 확인 질문에 고객에게 보이는 이름. 비면(null) 시나리오 이름을 쓴다
+            'customerName' => $this->customer_name,
             'kind' => $this->kind,
             'active' => $this->active,
             // 보관한 흐름 — 목록에서 숨기고 늘 꺼 둔다(보관을 풀어도 꺼진 채로 돌아온다)
@@ -41,6 +43,7 @@ class FlowResource extends JsonResource
 
     public static function revOf(Flow $flow): string
     {
-        return SaveRevision::of($flow->name, $flow->graph);
+        // 고객용 이름이 없는 흐름은 예전 판 값 그대로(이 칸이 생겨도 열어 둔 편집기가 충돌로 막히지 않게)
+        return $flow->customer_name === null ? SaveRevision::of($flow->name, $flow->graph) : SaveRevision::of($flow->name, $flow->graph, $flow->customer_name);
     }
 }

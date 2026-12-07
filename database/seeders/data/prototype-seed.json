@@ -848,7 +848,8 @@
                     "required": true,
                     "visible": null
                   }
-                ]
+                ],
+                "sayToSubmit": false
               },
               "x": 1420,
               "y": 40
@@ -1121,7 +1122,8 @@
                       "required": true,
                       "visible": null
                     }
-                  ]
+                  ],
+                  "sayToSubmit": false
                 },
                 "x": 1420,
                 "y": 40
@@ -1982,7 +1984,8 @@
                     "required": true,
                     "visible": null
                   }
-                ]
+                ],
+                "sayToSubmit": false
               },
               "x": 580,
               "y": 40
@@ -2211,7 +2214,8 @@
                       "required": true,
                       "visible": null
                     }
-                  ]
+                  ],
+                  "sayToSubmit": false
                 },
                 "x": 580,
                 "y": 40
@@ -3103,7 +3107,8 @@
                     "required": false,
                     "visible": null
                   }
-                ]
+                ],
+                "sayToSubmit": false
               },
               "x": 300,
               "y": 40
@@ -3399,7 +3404,8 @@
                       "required": false,
                       "visible": null
                     }
-                  ]
+                  ],
+                  "sayToSubmit": false
                 },
                 "x": 300,
                 "y": 40
@@ -3532,7 +3538,8 @@
                       "value": "법인"
                     }
                   }
-                ]
+                ],
+                "sayToSubmit": false
               },
               "x": 300,
               "y": 40
@@ -3712,7 +3719,8 @@
                         "value": "법인"
                       }
                     }
-                  ]
+                  ],
+                  "sayToSubmit": false
                 },
                 "x": 300,
                 "y": 40
@@ -4192,7 +4200,8 @@
                   ],
                   "maxTries": 3,
                   "field": "coupon_code"
-                }
+                },
+                "sayToSubmit": false
               },
               "x": 300,
               "y": 40
@@ -4365,7 +4374,8 @@
                     ],
                     "maxTries": 3,
                     "field": "coupon_code"
-                  }
+                  },
+                  "sayToSubmit": false
                 },
                 "x": 300,
                 "y": 40
@@ -4517,7 +4527,8 @@
                       "value": "법인"
                     }
                   }
-                ]
+                ],
+                "sayToSubmit": false
               },
               "x": 300,
               "y": 40
@@ -4621,7 +4632,8 @@
                     "required": true,
                     "visible": null
                   }
-                ]
+                ],
+                "sayToSubmit": false
               },
               "x": 1140,
               "y": 40
@@ -4903,7 +4915,8 @@
                       }
                     }
                   }
-                ]
+                ],
+                "sayToSubmit": false
               },
               "x": 300,
               "y": 40
@@ -5004,7 +5017,8 @@
                         }
                       }
                     }
-                  ]
+                  ],
+                  "sayToSubmit": false
                 },
                 "x": 300,
                 "y": 40

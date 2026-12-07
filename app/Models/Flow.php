@@ -22,7 +22,7 @@ class Flow extends Model
 
     public const SYSTEM_KINDS = ['시작', '폴백', '상담사'];
 
-    protected $fillable = ['bot_id', 'flow_key', 'name', 'kind', 'active', 'archived', 'graph', 'live_version', 'live_name', 'live_graph', 'live_at', 'position'];
+    protected $fillable = ['bot_id', 'flow_key', 'name', 'customer_name', 'kind', 'active', 'archived', 'graph', 'live_version', 'live_name', 'live_customer_name', 'live_graph', 'live_at', 'position'];
 
     protected function casts(): array
     {

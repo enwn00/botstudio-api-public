@@ -43,6 +43,7 @@ class FlowController extends Controller
             'bot_id' => $bot->id,
             'flow_key' => $key,
             'name' => $name,
+            'customer_name' => $this->customerName($body),
             'kind' => in_array($body->kind ?? '', Flow::KINDS, true) ? $body->kind : Flow::SCENARIO,
             'active' => (bool) ($body->active ?? true) && ! ($body->archived ?? false),
             'archived' => (bool) ($body->archived ?? false),
@@ -61,6 +62,9 @@ class FlowController extends Controller
         SaveRevision::guard($body, FlowResource::revOf($flow));
         if (property_exists($body, 'name')) {
             $flow->name = $this->validName($this->textField($body, 'name'));
+        }
+        if (property_exists($body, 'customerName')) {
+            $flow->customer_name = $this->customerName($body);
         }
         if (property_exists($body, 'archived')) {
             $this->archive($bot, $flow, (bool) $body->archived);
@@ -124,6 +128,7 @@ class FlowController extends Controller
             $flow->live_graph = $graph;
             $flow->live_version = $version;
             $flow->live_name = $flow->name;
+            $flow->live_customer_name = $flow->customer_name;
             $flow->live_at = now();
             $flow->save();
 
@@ -207,6 +212,21 @@ class FlowController extends Controller
         if ($other !== null) {
             $this->failWith('active', ["「{$intent}」 인텐트로 시작하는 시나리오가 이미 공개되어 켜져 있습니다(「{$other}」). 그 시나리오를 먼저 끄세요."]);
         }
+    }
+
+    /** 고객용 이름 — 앞뒤 빈칸을 지우고 40자까지. 비우면 null(시나리오 이름을 쓴다) */
+    private function customerName(object $body): ?string
+    {
+        $value = $body->customerName ?? null;
+        if ($value !== null && ! is_string($value)) {
+            $this->failWith('customerName', ['고객용 이름은 글자로 넣어 주세요.']);
+        }
+        $value = trim((string) $value);
+        if (mb_strlen($value) > 40) {
+            $this->failWith('customerName', ['고객용 이름은 40자까지 넣을 수 있습니다.']);
+        }
+
+        return $value === '' ? null : $value;
     }
 
     private function validName(string $name): string

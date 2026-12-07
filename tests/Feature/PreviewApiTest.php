@@ -56,6 +56,17 @@ class PreviewApiTest extends TestCase
         });
     }
 
+    public function test_preview_uses_the_sent_customer_name_or_the_saved_one(): void
+    {
+        $this->runtimeAnswers(['sessionId' => self::SESSION, 'messages' => [], 'wait' => null, 'ended' => false, 'debug' => ['trace' => []]], 201);
+        $flow = Flow::factory()->create(['flow_key' => 'f_change', 'customer_name' => '예약 바꾸기']);
+        $draft = ['id' => 'f_change', 'name' => '예약 변경', 'kind' => '일반', 'active' => true, 'graph' => FlowFactory::startOnlyGraph('환불 요청')];
+        foreach ([[$draft, '예약 바꾸기'], [[...$draft, 'customerName' => '날짜 바꾸기'], '날짜 바꾸기'], [[...$draft, 'customerName' => ' '], null]] as [$sent, $expected]) {
+            $this->postJson("/api/v1/bots/{$flow->bot_id}/preview/sessions", ['flows' => [$sent]])->assertCreated();
+            Http::assertSent(fn (Request $request): bool => ($request['snapshot']['flows'][0]['customerName'] ?? null) === $expected);
+        }
+    }
+
     public function test_without_drafts_the_saved_drafts_are_used_not_the_live_graph(): void
     {
         $this->runtimeAnswers(['sessionId' => self::SESSION], 201);
