@@ -786,76 +786,13 @@
               "y": 60
             },
             {
-              "id": "n3b",
-              "type": "form",
-              "title": "회원 확인",
+              "id": "n3v",
+              "type": "module",
+              "title": "본인 확인",
               "cfg": {
-                "title": "회원 확인",
-                "desc": "본인 확인을 위해 정보를 입력해 주세요.",
-                "fields": [
-                  {
-                    "key": "member_type",
-                    "label": "회원 유형",
-                    "type": "radio",
-                    "options": [
-                      "개인",
-                      "법인"
-                    ],
-                    "required": true,
-                    "visible": null
-                  },
-                  {
-                    "key": "member_name_input",
-                    "label": "이름",
-                    "type": "text",
-                    "required": true,
-                    "visible": {
-                      "target": "member_type",
-                      "op": "eq",
-                      "value": "개인"
-                    }
-                  },
-                  {
-                    "key": "phone",
-                    "label": "휴대폰 번호",
-                    "type": "phone_verify",
-                    "required": true,
-                    "visible": {
-                      "target": "member_type",
-                      "op": "eq",
-                      "value": "개인"
-                    }
-                  },
-                  {
-                    "key": "biz_no",
-                    "label": "사업자등록번호",
-                    "type": "bizno",
-                    "required": true,
-                    "visible": {
-                      "target": "member_type",
-                      "op": "eq",
-                      "value": "법인"
-                    }
-                  }
-                ]
+                "module": "f_verify"
               },
               "x": 300,
-              "y": 40
-            },
-            {
-              "id": "n3c",
-              "type": "tool",
-              "title": "회원 찾기",
-              "cfg": {
-                "part": "member_find",
-                "inputs": {
-                  "회원 유형": "member_type",
-                  "이름": "member_name_input",
-                  "휴대폰 번호": "phone",
-                  "사업자등록번호": "biz_no"
-                }
-              },
-              "x": 580,
               "y": 40
             },
             {
@@ -963,47 +900,23 @@
             },
             {
               "id": "n3j",
-              "type": "handoff",
-              "title": "상담사 연결",
+              "type": "jump",
+              "title": "상담사 연결로",
               "cfg": {
-                "message": "상담사에게 연결할게요. 입력하신 내용을 함께 넘겨 드려요.",
-                "pass": [
-                  "member_no",
-                  "selected_reservation_no"
-                ]
+                "flow": "f_handoff"
               },
               "x": 860,
               "y": 460
-            },
-            {
-              "id": "n3k",
-              "type": "end",
-              "title": "상담 시간 안내",
-              "cfg": {
-                "text": "지금은 상담 시간이 아니에요. 평일 9시부터 18시까지 연결해 드려요."
-              },
-              "x": 1140,
-              "y": 520
             },
             {
               "id": "n3l",
               "type": "end",
               "title": "입력 취소",
               "cfg": {
-                "text": "입력을 취소했어요. 필요하시면 다시 불러 주세요."
+                "text": "예약 변경을 그만뒀어요. 필요하시면 다시 불러 주세요."
               },
               "x": 580,
               "y": 600
-            },
-            {
-              "id": "n3m",
-              "type": "message",
-              "title": "회원 없음 안내",
-              "cfg": {
-                "text": "입력하신 정보로 회원을 찾지 못했어요. 다시 확인해 주세요."
-              },
-              "x": 580,
-              "y": 330
             },
             {
               "id": "n3n",
@@ -1031,49 +944,25 @@
               "id": "e3p",
               "from": "n3a",
               "port": "다음",
-              "to": "n3b"
+              "to": "n3v"
             },
             {
               "id": "e3q",
-              "from": "n3b",
-              "port": "완료",
-              "to": "n3c"
+              "from": "n3v",
+              "port": "확인됨",
+              "to": "n3d"
             },
             {
               "id": "e3r",
-              "from": "n3b",
-              "port": "인증 3회 실패",
+              "from": "n3v",
+              "port": "확인 실패",
               "to": "n3j"
             },
             {
               "id": "e3s",
-              "from": "n3b",
-              "port": "나가기",
+              "from": "n3v",
+              "port": "그만둠",
               "to": "n3l"
-            },
-            {
-              "id": "e3t",
-              "from": "n3c",
-              "port": "성공",
-              "to": "n3d"
-            },
-            {
-              "id": "e3u",
-              "from": "n3c",
-              "port": "대상 없음",
-              "to": "n3m"
-            },
-            {
-              "id": "e3v",
-              "from": "n3c",
-              "port": "시스템 오류",
-              "to": "n3j"
-            },
-            {
-              "id": "e3w",
-              "from": "n3m",
-              "port": "다음",
-              "to": "n3b"
             },
             {
               "id": "e3x",
@@ -1148,12 +1037,6 @@
               "to": "n3i"
             },
             {
-              "id": "e49",
-              "from": "n3j",
-              "port": "상담 시간 아님",
-              "to": "n3k"
-            },
-            {
               "id": "e4z",
               "from": "n3q",
               "port": "다음",
@@ -1162,7 +1045,7 @@
           ]
         },
         "live": {
-          "ver": 3,
+          "ver": 4,
           "graph": {
             "nodes": [
               {
@@ -1176,76 +1059,13 @@
                 "y": 60
               },
               {
-                "id": "n3b",
-                "type": "form",
-                "title": "회원 확인",
+                "id": "n3v",
+                "type": "module",
+                "title": "본인 확인",
                 "cfg": {
-                  "title": "회원 확인",
-                  "desc": "본인 확인을 위해 정보를 입력해 주세요.",
-                  "fields": [
-                    {
-                      "key": "member_type",
-                      "label": "회원 유형",
-                      "type": "radio",
-                      "options": [
-                        "개인",
-                        "법인"
-                      ],
-                      "required": true,
-                      "visible": null
-                    },
-                    {
-                      "key": "member_name_input",
-                      "label": "이름",
-                      "type": "text",
-                      "required": true,
-                      "visible": {
-                        "target": "member_type",
-                        "op": "eq",
-                        "value": "개인"
-                      }
-                    },
-                    {
-                      "key": "phone",
-                      "label": "휴대폰 번호",
-                      "type": "phone_verify",
-                      "required": true,
-                      "visible": {
-                        "target": "member_type",
-                        "op": "eq",
-                        "value": "개인"
-                      }
-                    },
-                    {
-                      "key": "biz_no",
-                      "label": "사업자등록번호",
-                      "type": "bizno",
-                      "required": true,
-                      "visible": {
-                        "target": "member_type",
-                        "op": "eq",
-                        "value": "법인"
-                      }
-                    }
-                  ]
+                  "module": "f_verify"
                 },
                 "x": 300,
-                "y": 40
-              },
-              {
-                "id": "n3c",
-                "type": "tool",
-                "title": "회원 찾기",
-                "cfg": {
-                  "part": "member_find",
-                  "inputs": {
-                    "회원 유형": "member_type",
-                    "이름": "member_name_input",
-                    "휴대폰 번호": "phone",
-                    "사업자등록번호": "biz_no"
-                  }
-                },
-                "x": 580,
                 "y": 40
               },
               {
@@ -1353,47 +1173,23 @@
               },
               {
                 "id": "n3j",
-                "type": "handoff",
-                "title": "상담사 연결",
+                "type": "jump",
+                "title": "상담사 연결로",
                 "cfg": {
-                  "message": "상담사에게 연결할게요. 입력하신 내용을 함께 넘겨 드려요.",
-                  "pass": [
-                    "member_no",
-                    "selected_reservation_no"
-                  ]
+                  "flow": "f_handoff"
                 },
                 "x": 860,
                 "y": 460
-              },
-              {
-                "id": "n3k",
-                "type": "end",
-                "title": "상담 시간 안내",
-                "cfg": {
-                  "text": "지금은 상담 시간이 아니에요. 평일 9시부터 18시까지 연결해 드려요."
-                },
-                "x": 1140,
-                "y": 520
               },
               {
                 "id": "n3l",
                 "type": "end",
                 "title": "입력 취소",
                 "cfg": {
-                  "text": "입력을 취소했어요. 필요하시면 다시 불러 주세요."
+                  "text": "예약 변경을 그만뒀어요. 필요하시면 다시 불러 주세요."
                 },
                 "x": 580,
                 "y": 600
-              },
-              {
-                "id": "n3m",
-                "type": "message",
-                "title": "회원 없음 안내",
-                "cfg": {
-                  "text": "입력하신 정보로 회원을 찾지 못했어요. 다시 확인해 주세요."
-                },
-                "x": 580,
-                "y": 330
               },
               {
                 "id": "n3n",
@@ -1421,49 +1217,25 @@
                 "id": "e3p",
                 "from": "n3a",
                 "port": "다음",
-                "to": "n3b"
+                "to": "n3v"
               },
               {
                 "id": "e3q",
-                "from": "n3b",
-                "port": "완료",
-                "to": "n3c"
+                "from": "n3v",
+                "port": "확인됨",
+                "to": "n3d"
               },
               {
                 "id": "e3r",
-                "from": "n3b",
-                "port": "인증 3회 실패",
+                "from": "n3v",
+                "port": "확인 실패",
                 "to": "n3j"
               },
               {
                 "id": "e3s",
-                "from": "n3b",
-                "port": "나가기",
+                "from": "n3v",
+                "port": "그만둠",
                 "to": "n3l"
-              },
-              {
-                "id": "e3t",
-                "from": "n3c",
-                "port": "성공",
-                "to": "n3d"
-              },
-              {
-                "id": "e3u",
-                "from": "n3c",
-                "port": "대상 없음",
-                "to": "n3m"
-              },
-              {
-                "id": "e3v",
-                "from": "n3c",
-                "port": "시스템 오류",
-                "to": "n3j"
-              },
-              {
-                "id": "e3w",
-                "from": "n3m",
-                "port": "다음",
-                "to": "n3b"
               },
               {
                 "id": "e3x",
@@ -1538,12 +1310,6 @@
                 "to": "n3i"
               },
               {
-                "id": "e49",
-                "from": "n3j",
-                "port": "상담 시간 아님",
-                "to": "n3k"
-              },
-              {
                 "id": "e4z",
                 "from": "n3q",
                 "port": "다음",
@@ -1551,9 +1317,9 @@
               }
             ]
           },
-          "at": "11/28 14:00"
+          "at": "12/07 10:30"
         },
-        "updated": "11/28 14:00"
+        "updated": "12/07 10:30"
       },
       {
         "id": "f_refund",
@@ -1666,28 +1432,13 @@
             },
             {
               "id": "nr7",
-              "type": "handoff",
-              "title": "상담사 연결",
+              "type": "jump",
+              "title": "상담사 연결로",
               "cfg": {
-                "message": "상담사에게 연결할게요. 고르신 예약을 함께 넘겨 드려요.",
-                "pass": [
-                  "member_no",
-                  "selected_reservation_no",
-                  "pass_type"
-                ]
+                "flow": "f_handoff"
               },
               "x": 1980,
               "y": 40
-            },
-            {
-              "id": "nr8",
-              "type": "end",
-              "title": "상담 시간 안내",
-              "cfg": {
-                "text": "지금은 상담 시간이 아니에요. 평일 9시부터 18시까지 연결해 드려요."
-              },
-              "x": 2260,
-              "y": 120
             },
             {
               "id": "nr9",
@@ -1740,29 +1491,6 @@
               "y": 300
             },
             {
-              "id": "nre",
-              "type": "handoff",
-              "title": "상담사 연결(확인 안 됨)",
-              "cfg": {
-                "message": "상담사에게 연결할게요.",
-                "pass": [
-                  "member_no"
-                ]
-              },
-              "x": 860,
-              "y": 560
-            },
-            {
-              "id": "nrg",
-              "type": "end",
-              "title": "상담 시간 안내",
-              "cfg": {
-                "text": "지금은 상담 시간이 아니에요. 평일 9시부터 18시까지 연결해 드려요."
-              },
-              "x": 1140,
-              "y": 580
-            },
-            {
               "id": "nrf",
               "type": "end",
               "title": "그만둠",
@@ -1808,7 +1536,7 @@
               "id": "er6",
               "from": "nr2",
               "port": "확인 실패",
-              "to": "nre"
+              "to": "nr7"
             },
             {
               "id": "er7",
@@ -1832,7 +1560,7 @@
               "id": "er10",
               "from": "nr3",
               "port": "시스템 오류",
-              "to": "nre"
+              "to": "nr7"
             },
             {
               "id": "er11",
@@ -1875,23 +1603,11 @@
               "from": "nr9",
               "port": "다음",
               "to": "nr6"
-            },
-            {
-              "id": "er18",
-              "from": "nr7",
-              "port": "상담 시간 아님",
-              "to": "nr8"
-            },
-            {
-              "id": "er19",
-              "from": "nre",
-              "port": "상담 시간 아님",
-              "to": "nrg"
             }
           ]
         },
         "live": {
-          "ver": 1,
+          "ver": 2,
           "graph": {
             "nodes": [
               {
@@ -1998,28 +1714,13 @@
               },
               {
                 "id": "nr7",
-                "type": "handoff",
-                "title": "상담사 연결",
+                "type": "jump",
+                "title": "상담사 연결로",
                 "cfg": {
-                  "message": "상담사에게 연결할게요. 고르신 예약을 함께 넘겨 드려요.",
-                  "pass": [
-                    "member_no",
-                    "selected_reservation_no",
-                    "pass_type"
-                  ]
+                  "flow": "f_handoff"
                 },
                 "x": 1980,
                 "y": 40
-              },
-              {
-                "id": "nr8",
-                "type": "end",
-                "title": "상담 시간 안내",
-                "cfg": {
-                  "text": "지금은 상담 시간이 아니에요. 평일 9시부터 18시까지 연결해 드려요."
-                },
-                "x": 2260,
-                "y": 120
               },
               {
                 "id": "nr9",
@@ -2072,29 +1773,6 @@
                 "y": 300
               },
               {
-                "id": "nre",
-                "type": "handoff",
-                "title": "상담사 연결(확인 안 됨)",
-                "cfg": {
-                  "message": "상담사에게 연결할게요.",
-                  "pass": [
-                    "member_no"
-                  ]
-                },
-                "x": 860,
-                "y": 560
-              },
-              {
-                "id": "nrg",
-                "type": "end",
-                "title": "상담 시간 안내",
-                "cfg": {
-                  "text": "지금은 상담 시간이 아니에요. 평일 9시부터 18시까지 연결해 드려요."
-                },
-                "x": 1140,
-                "y": 580
-              },
-              {
                 "id": "nrf",
                 "type": "end",
                 "title": "그만둠",
@@ -2140,7 +1818,7 @@
                 "id": "er6",
                 "from": "nr2",
                 "port": "확인 실패",
-                "to": "nre"
+                "to": "nr7"
               },
               {
                 "id": "er7",
@@ -2164,7 +1842,7 @@
                 "id": "er10",
                 "from": "nr3",
                 "port": "시스템 오류",
-                "to": "nre"
+                "to": "nr7"
               },
               {
                 "id": "er11",
@@ -2207,24 +1885,12 @@
                 "from": "nr9",
                 "port": "다음",
                 "to": "nr6"
-              },
-              {
-                "id": "er18",
-                "from": "nr7",
-                "port": "상담 시간 아님",
-                "to": "nr8"
-              },
-              {
-                "id": "er19",
-                "from": "nre",
-                "port": "상담 시간 아님",
-                "to": "nrg"
               }
             ]
           },
-          "at": "11/28 14:10"
+          "at": "12/07 10:20"
         },
-        "updated": "11/28 14:10"
+        "updated": "12/07 10:20"
       },
       {
         "id": "f_booking",
@@ -2370,30 +2036,13 @@
             },
             {
               "id": "n4r",
-              "type": "handoff",
-              "title": "상담사 연결",
+              "type": "jump",
+              "title": "상담사 연결로",
               "cfg": {
-                "message": "상담사에게 연결할게요. 입력하신 내용을 함께 넘겨 드려요.",
-                "pass": [
-                  "member_no",
-                  "branch",
-                  "room_type",
-                  "want_date",
-                  "want_time"
-                ]
+                "flow": "f_handoff"
               },
               "x": 1140,
               "y": 300
-            },
-            {
-              "id": "n4w",
-              "type": "end",
-              "title": "상담 시간 안내",
-              "cfg": {
-                "text": "지금은 상담 시간이 아니에요. 평일 9시부터 18시까지 연결해 드려요."
-              },
-              "x": 1420,
-              "y": 320
             },
             {
               "id": "n4s",
@@ -2472,17 +2121,11 @@
               "from": "n4o",
               "port": "다음",
               "to": "n4p"
-            },
-            {
-              "id": "e4l",
-              "from": "n4r",
-              "port": "상담 시간 아님",
-              "to": "n4w"
             }
           ]
         },
         "live": {
-          "ver": 1,
+          "ver": 2,
           "graph": {
             "nodes": [
               {
@@ -2622,30 +2265,13 @@
               },
               {
                 "id": "n4r",
-                "type": "handoff",
-                "title": "상담사 연결",
+                "type": "jump",
+                "title": "상담사 연결로",
                 "cfg": {
-                  "message": "상담사에게 연결할게요. 입력하신 내용을 함께 넘겨 드려요.",
-                  "pass": [
-                    "member_no",
-                    "branch",
-                    "room_type",
-                    "want_date",
-                    "want_time"
-                  ]
+                  "flow": "f_handoff"
                 },
                 "x": 1140,
                 "y": 300
-              },
-              {
-                "id": "n4w",
-                "type": "end",
-                "title": "상담 시간 안내",
-                "cfg": {
-                  "text": "지금은 상담 시간이 아니에요. 평일 9시부터 18시까지 연결해 드려요."
-                },
-                "x": 1420,
-                "y": 320
               },
               {
                 "id": "n4s",
@@ -2724,18 +2350,12 @@
                 "from": "n4o",
                 "port": "다음",
                 "to": "n4p"
-              },
-              {
-                "id": "e4l",
-                "from": "n4r",
-                "port": "상담 시간 아님",
-                "to": "n4w"
               }
             ]
           },
-          "at": "11/28 11:00"
+          "at": "12/07 10:10"
         },
-        "updated": "11/28 11:00"
+        "updated": "12/07 10:10"
       },
       {
         "id": "f_branches",
@@ -4383,8 +4003,11 @@
               "type": "handoff",
               "title": "상담사 연결",
               "cfg": {
-                "message": "상담사에게 연결할게요.",
-                "pass": []
+                "message": "상담사에게 연결할게요. 입력하신 내용이 있으면 함께 넘겨 드려요.",
+                "pass": [
+                  "member_no",
+                  "selected_reservation_no"
+                ]
               },
               "x": 300,
               "y": 40
@@ -4416,7 +4039,7 @@
           ]
         },
         "live": {
-          "ver": 1,
+          "ver": 2,
           "graph": {
             "nodes": [
               {
@@ -4434,8 +4057,11 @@
                 "type": "handoff",
                 "title": "상담사 연결",
                 "cfg": {
-                  "message": "상담사에게 연결할게요.",
-                  "pass": []
+                  "message": "상담사에게 연결할게요. 입력하신 내용이 있으면 함께 넘겨 드려요.",
+                  "pass": [
+                    "member_no",
+                    "selected_reservation_no"
+                  ]
                 },
                 "x": 300,
                 "y": 40
@@ -4466,9 +4092,9 @@
               }
             ]
           },
-          "at": "10/30 11:10"
+          "at": "12/07 10:00"
         },
-        "updated": "10/30 11:05"
+        "updated": "12/07 10:00"
       },
       {
         "id": "f_coupon",
@@ -5234,7 +4860,8 @@
               "to": "hn3f"
             }
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "f_member_idv",
@@ -5447,6 +5074,30 @@
       }
     ],
     "history": [
+      {
+        "flow": "예약 변경",
+        "ver": 4,
+        "at": "12/07 10:30",
+        "memo": "회원 확인을 본인 확인 모듈로 · 상담사 연결은 「상담사 연결」 흐름으로 넘기기"
+      },
+      {
+        "flow": "환불 요청",
+        "ver": 2,
+        "at": "12/07 10:20",
+        "memo": "상담사 연결 둘을 「상담사 연결」 흐름으로 넘기기 하나로"
+      },
+      {
+        "flow": "회의실 예약",
+        "ver": 2,
+        "at": "12/07 10:10",
+        "memo": "상담사 연결을 「상담사 연결」 흐름으로 넘기기"
+      },
+      {
+        "flow": "상담사 연결",
+        "ver": 2,
+        "at": "12/07 10:00",
+        "memo": "넘어온 흐름의 회원번호 · 고른 예약을 상담사에게 함께 넘기기"
+      },
       {
         "flow": "쿠폰 등록",
         "ver": 1,

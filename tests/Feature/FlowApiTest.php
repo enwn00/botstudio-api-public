@@ -40,10 +40,11 @@ class FlowApiTest extends TestCase
 
         $change = collect($response->json('data.0.flows'))->firstWhere('id', 'f_change');
         $this->assertSame('예약 변경', $change['name']);
-        $this->assertCount(16, $change['graph']['nodes']);
-        $this->assertSame(3, $change['live']['ver']);
-        $this->assertSame('11/28 14:00', $change['live']['at']);
-        $this->assertSame('쿠폰 등록', $response->json('data.0.history.0.flow'));
+        $this->assertCount(13, $change['graph']['nodes']);
+        $this->assertSame(4, $change['live']['ver']);
+        $this->assertSame('12/07 10:30', $change['live']['at']);
+        $this->assertFalse($change['archived']);
+        $this->assertSame('예약 변경', $response->json('data.0.history.0.flow'));
     }
 
     public function test_seeded_branch_tour_uses_the_list_and_web_nodes_and_can_be_published_again(): void
@@ -66,9 +67,33 @@ class FlowApiTest extends TestCase
 
         $response = $this->postJson('/api/v1/bots/b1/flows/f_booking/publish', ['memo' => '본인 확인 모듈 사용']);
 
-        // 처음 데이터에서 이미 한 번 공개돼 있다(1판) — 다시 공개하면 2판이 된다
-        $response->assertOk()->assertJsonPath('data.flow.live.ver', 2);
-        $this->assertSame(2, Flow::where('flow_key', 'f_booking')->firstOrFail()->live_version);
+        // 처음 데이터에서 이미 두 번 공개돼 있다(2판) — 다시 공개하면 3판이 된다
+        $response->assertOk()->assertJsonPath('data.flow.live.ver', 3);
+        $this->assertSame(3, Flow::where('flow_key', 'f_booking')->firstOrFail()->live_version);
+    }
+
+    public function test_seeded_flows_share_the_verify_module_and_the_handoff_flow_and_all_publish_again(): void
+    {
+        $this->seed(PrototypeSeeder::class);
+        $flows = collect($this->getJson('/api/v1/bots')->json('data.0.flows'))->keyBy('id');
+        $types = fn (string $key, string $type): array => array_values(array_filter($flows[$key]['graph']['nodes'], fn (array $n): bool => $n['type'] === $type));
+
+        // 예약 변경도 회원 확인을 본인 확인 모듈로 부른다(폼 · 회원 찾기를 따로 두지 않는다)
+        $this->assertSame('f_verify', $types('f_change', 'module')[0]['cfg']['module']);
+        $this->assertNotContains('회원 확인', array_column($types('f_change', 'form'), 'title'));
+        // 상담사 연결은 「상담사 연결」 흐름 한 곳 — 다른 흐름은 그리로 넘어간다
+        foreach (['f_change', 'f_refund', 'f_booking'] as $key) {
+            $this->assertSame([], $types($key, 'handoff'), $key);
+            $this->assertSame(['f_handoff'], array_values(array_unique(array_map(fn (array $n): string => $n['cfg']['flow'], array_filter($types($key, 'jump'), fn (array $n): bool => $n['cfg']['flow'] === 'f_handoff')))), $key);
+        }
+        // 꺼진 예시 흐름은 보관해 두었다
+        $this->assertTrue($flows['f_change_list']['archived']);
+        $this->assertFalse($flows['f_change_list']['active']);
+
+        // 보관하지 않은 공개 흐름은 모두 고치지 않고 다시 공개할 수 있다(공개 검사 오류 0)
+        foreach ($flows->reject(fn (array $f): bool => $f['archived'] || $f['live'] === null) as $key => $flow) {
+            $this->postJson("/api/v1/bots/b1/flows/{$key}/publish", ['memo' => '다시 공개'])->assertOk();
+        }
     }
 
     public function test_seeder_does_not_run_twice(): void
