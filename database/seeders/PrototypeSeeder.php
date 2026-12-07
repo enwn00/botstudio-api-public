@@ -143,6 +143,7 @@ class PrototypeSeeder extends Seeder
                 'flow_name' => $history->flow,
                 'version' => $history->ver,
                 'memo' => $history->memo ?? '',
+                'graph' => $this->publishedGraph($data, $history),
                 'published_at' => $this->time($history->at),
             ]);
         }
@@ -190,7 +191,7 @@ class PrototypeSeeder extends Seeder
                 if (in_array($history->flow, $newFlows, true)) {
                     FlowPublish::create([
                         'bot_id' => $bot->id, 'flow_key' => collect($data->flows)->firstWhere('name', $history->flow)?->id ?? '',
-                        'flow_name' => $history->flow, 'version' => $history->ver, 'memo' => $history->memo ?? '', 'published_at' => $this->time($history->at),
+                        'flow_name' => $history->flow, 'version' => $history->ver, 'memo' => $history->memo ?? '', 'graph' => $this->publishedGraph($data, $history), 'published_at' => $this->time($history->at),
                     ]);
                 }
             }
@@ -328,5 +329,13 @@ class PrototypeSeeder extends Seeder
     private function toArray(mixed $value): array
     {
         return json_decode(json_encode($value ?? []), true) ?? [];
+    }
+
+    /** 처음 데이터의 공개 이력 한 줄의 그래프 — 지금 운영 중인 판이면 운영 그래프를 남기고, 그보다 옛 판은 그래프가 없다(비교 · 되돌리기를 못 함) */
+    private function publishedGraph(object $data, object $history): ?object
+    {
+        $flow = collect($data->flows)->firstWhere('name', $history->flow);
+
+        return $flow !== null && isset($flow->live) && ($flow->live->ver ?? null) === $history->ver ? $flow->live->graph : null;
     }
 }

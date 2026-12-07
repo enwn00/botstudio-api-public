@@ -130,6 +130,8 @@ class FlowController extends Controller
                 'flow_name' => $flow->name,
                 'version' => $version,
                 'memo' => $memo,
+                // 이 판의 그래프를 남긴다 — 이전 판과 견주고 초안으로 되돌릴 때 쓴다
+                'graph' => $graph,
                 'published_at' => now(),
             ]);
         });
