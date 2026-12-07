@@ -28,11 +28,11 @@ class AiBuilderRunApiTest extends TestCase
      * @param  array<string, mixed>  $run
      * @param  array{0: int, 1: array<string, mixed>}  $continue
      */
-    private function runtime(array $run = [], array $continue = [202, ['status' => 'running', 'phase' => 'building']]): void
+    private function runtime(array $run = [], array $continue = [202, ['status' => 'running', 'phase' => 'building']], bool $ollamaOn = false): void
     {
         config(['services.runtime.url' => 'http://runtime.test', 'services.runtime.secret' => 'test-internal-secret-0123456789', 'services.ai_agent.url' => 'http://api-web/api/v1/ai-agent']);
         Http::fake([
-            'runtime.test/internal/ai-builder/status' => Http::response(['ollama' => ['on' => false, 'model' => 'qwen3:8b'], 'key' => ['received' => false, 'last4' => null]]),
+            'runtime.test/internal/ai-builder/status' => Http::response(['ollama' => ['on' => $ollamaOn, 'model' => 'qwen3:8b'], 'key' => ['received' => false, 'last4' => null]]),
             'runtime.test/internal/ai-builder/runs' => Http::response(['id' => self::RUN], 202),
             'runtime.test/internal/ai-builder/runs/'.self::RUN.'/stop' => Http::response(['stopping' => true]),
             'runtime.test/internal/ai-builder/runs/'.self::RUN.'/continue' => Http::response($continue[1], $continue[0]),
@@ -86,6 +86,18 @@ class AiBuilderRunApiTest extends TestCase
         $this->postJson("/api/v1/bots/{$bot->id}/ai-builder/runs", ['prompt' => '환불 봇'])->assertStatus(202)->assertJsonPath('data.mode', 'claude');
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/internal/ai-builder/runs')
             && $request->header('X-AI-Key') === [self::KEY] && ! str_contains($request->body(), self::KEY));
+    }
+
+    public function test_ollama_mode_runs_on_the_runtime_without_a_key(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtime(ollamaOn: true);
+        AiBuilderSetting::current()->forceFill(['mode' => 'ollama', 'anthropic_key' => self::KEY, 'key_last4' => 'wxyz'])->save();
+
+        $this->postJson("/api/v1/bots/{$bot->id}/ai-builder/runs", ['prompt' => '환불 봇'])->assertStatus(202)
+            ->assertJson(['data' => ['mode' => 'ollama', 'modeLabel' => 'Ollama(이 컴퓨터)']]);
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/internal/ai-builder/runs')
+            && $request['mode'] === 'ollama' && ! $request->hasHeader('X-AI-Key') && ! str_contains($request->body(), self::KEY));
     }
 
     public function test_a_failed_start_revokes_the_token(): void
