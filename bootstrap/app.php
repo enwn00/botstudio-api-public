@@ -32,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['admin' => RequireAdminLogin::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // 오류를 기록하거나 되돌려 줄 때 키 칸은 싣지 않는다(AI 봇 만들기의 Claude 키)
+        $exceptions->dontFlash(['key', 'anthropic_key', 'password', 'password_confirmation', 'current_password']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

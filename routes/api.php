@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AiBuilderSettingsController;
 use App\Http\Controllers\Api\AiDraftController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BotController;
@@ -31,6 +32,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/bots', [BotController::class, 'store']);
         Route::patch('/bots/{bot}', [BotController::class, 'update']);
         Route::post('/bots/{bot}/train', [BotController::class, 'train']);
+        Route::get('/ai-builder/settings', [AiBuilderSettingsController::class, 'show']);
+        Route::put('/ai-builder/settings', [AiBuilderSettingsController::class, 'update']);
+        Route::delete('/ai-builder/key', [AiBuilderSettingsController::class, 'destroyKey']);
         Route::get('/bots/{bot}/logo', [BotLogoController::class, 'show']);
         Route::post('/bots/{bot}/logo', [BotLogoController::class, 'store']);
         Route::delete('/bots/{bot}/logo', [BotLogoController::class, 'destroy']);
