@@ -78,15 +78,15 @@ class PreviewController extends Controller
     }
 
     /**
-     * 노드 하나의 미리보기 — 목록 · 웹 콘텐츠 · 입력 폼 설정 창이 저장하기 전의 설정과 시험 값으로 고객에게 보일 메시지를 본다.
+     * 노드 하나의 미리보기 — 목록 · 웹 콘텐츠 · 입력 폼 · 차트 설정 창이 저장하기 전의 설정과 시험 값으로 고객에게 보일 메시지를 본다.
      * 읽기 전용 데모에서는 미들웨어가 막는다(방문자가 고른 주소를 서버가 가져오지 않게).
      */
     public function node(Request $request, Bot $bot): JsonResponse
     {
         $body = $this->jsonBody($request);
         $node = $body->node ?? null;
-        if (! is_object($node) || ! in_array($node->type ?? null, ['list', 'web', 'form'], true) || ! is_object($node->cfg ?? null)) {
-            $this->failWith('node', ['node 는 목록 · 웹 콘텐츠 · 입력 폼 노드({ type, cfg })여야 합니다.']);
+        if (! is_object($node) || ! in_array($node->type ?? null, ['list', 'web', 'form', 'chart'], true) || ! is_object($node->cfg ?? null)) {
+            $this->failWith('node', ['node 는 목록 · 웹 콘텐츠 · 입력 폼 · 차트 노드({ type, cfg })여야 합니다.']);
         }
 
         return $this->forward('/internal/preview/node', [

@@ -11,7 +11,7 @@ use App\Models\Flow;
  */
 final class GraphValidator
 {
-    public const TYPES = ['start', 'message', 'choice', 'form', 'list', 'web', 'condition', 'set', 'jump', 'end', 'tool', 'handoff', 'doc', 'module'];
+    public const TYPES = ['start', 'message', 'choice', 'form', 'list', 'web', 'chart', 'condition', 'set', 'jump', 'end', 'tool', 'handoff', 'doc', 'module'];
 
     /** API 도구와 그 필수 입력 이름. 화면의 catalog.ts(PARTS · 예시 API 도구 SAMPLE_TOOLS)와 같다. */
     public const PARTS = [
@@ -24,6 +24,7 @@ final class GraphValidator
         'sample_branches' => ['지역'],
         'sample_dates' => ['지점'],
         'sample_address' => ['검색어'],
+        'sample_daily_orders' => [],
     ];
 
     /**
@@ -121,6 +122,9 @@ final class GraphValidator
             }
             if (($node->type ?? '') === 'web') {
                 $errors = [...$errors, ...WebRules::errors($node->cfg ?? null, $name)];
+            }
+            if (($node->type ?? '') === 'chart') {
+                $errors = [...$errors, ...ChartRules::errors($node->cfg ?? null, $name)];
             }
             if (($node->type ?? '') === 'form') {
                 $errors = [...$errors, ...FormRules::errors($node->cfg ?? null, $name)];
@@ -220,6 +224,9 @@ final class GraphValidator
             }
             if ($node->type === 'form') {
                 $errors = [...$errors, ...FormRules::publishErrors($node->cfg ?? null, $title)];
+            }
+            if ($node->type === 'chart') {
+                $errors = [...$errors, ...ChartRules::publishErrors($node->cfg ?? null, $title)];
             }
             if ($node->type === 'tool') {
                 $required = $toolInputs[(string) ($cfg->part ?? '')] ?? self::PARTS[(string) ($cfg->part ?? '')] ?? null;
