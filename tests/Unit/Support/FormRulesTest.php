@@ -23,6 +23,23 @@ class FormRulesTest extends TestCase
         return count(array_filter(FormRules::errors($cfg, self::T), fn (string $e): bool => str_contains($e, $part))) > 0;
     }
 
+    /** 여러 개 고르기 — runtime test/form-multi.test.ts 와 같은 사례 · 같은 문장 */
+    public function test_checkbox_rules_match_the_runtime_sentences(): void
+    {
+        $colors = $this->field(['key' => 'colors', 'label' => '색상', 'type' => 'checkbox', 'min' => 2, 'max' => 3, 'choices' => [
+            ['value' => 'red', 'label' => '빨강'], ['value' => 'blue', 'label' => '파랑'], ['value' => 'green', 'label' => '초록'], ['value' => 'yellow', 'label' => '노랑'],
+        ]]);
+        $T = self::T;
+        $this->assertSame([], FormRules::errors(['fields' => [$colors]], $T));
+        $this->assertSame([], FormRules::errors(['fields' => [[...$colors, 'max' => null]]], $T), '최대를 비우면 제한 없음');
+        $this->assertSame(["{$T} 「색상」: 여러 개 고르기 항목의 값에는 쉼표를 쓸 수 없습니다"], FormRules::errors(['fields' => [[...$colors, 'choices' => [...$colors['choices'], ['value' => 'a,b', 'label' => '섞음, 여러 색']]]]], $T));
+        $this->assertSame(["{$T} 「색상」의 최소 개수는 0~보기 수(4개)입니다"], FormRules::errors(['fields' => [[...$colors, 'min' => 5, 'max' => null]]], $T));
+        $this->assertSame(["{$T} 「색상」의 최대 개수는 1~보기 수(4개)이고, 비우면 제한이 없습니다"], FormRules::errors(['fields' => [[...$colors, 'max' => 0]]], $T));
+        $this->assertSame(["{$T} 「색상」의 최소 개수가 최대 개수보다 큽니다"], FormRules::errors(['fields' => [[...$colors, 'min' => 3, 'max' => 2]]], $T));
+        $this->assertTrue($this->has(['fields' => [$colors, $this->field(['key' => 'colors_count', 'label' => '개수'])]], '「colors_count」가 겹칩니다'));
+        $this->assertSame(["{$T} 「색상」에 보기가 없습니다"], FormRules::publishErrors(['fields' => [[...$colors, 'choices' => []]]], $T));
+    }
+
     public function test_save_rules_match_the_runtime_sentences(): void
     {
         $this->assertTrue($this->has(['fields' => [$this->field(['key' => 'Name'])]], '「이름」의 저장 이름은 영문 소문자·숫자·밑줄만 쓸 수 있습니다'));

@@ -16,7 +16,7 @@ class FormRules
         'keep' => 10, 'keepValue' => 500, 'remoteDates' => 366, 'addressQuery' => 60, 'addressRows' => 20,
     ];
 
-    public const TYPES = ['radio', 'select', 'text', 'number', 'date', 'time', 'phone_verify', 'bizno', 'consent', 'address', 'list', 'idv'];
+    public const TYPES = ['radio', 'select', 'checkbox', 'text', 'number', 'date', 'time', 'phone_verify', 'bizno', 'consent', 'address', 'list', 'idv'];
 
     /** 폼 안 목록의 데이터 출처 · 누르면 동작 — form.ts FORM_LIST_FROMS · FORM_LIST_TAPS 와 같다 */
     private const LIST_FROMS = ['manual', 'var', 'api'];
@@ -105,6 +105,7 @@ class FormRules
             'digits' => $d === null ? null : ['min' => self::int($d['min'] ?? null, 1, $L['digits'], 1), 'max' => self::int($d['max'] ?? null, 1, $L['digits'], $L['digits'])],
             'mask' => self::str($f['mask'] ?? ''), 'keepRaw' => ($f['keepRaw'] ?? false) === true,
             'columns' => self::int($f['columns'] ?? null, 1, 4, 0),
+            'min' => self::int($f['min'] ?? null, 0, $L['options'], 0), 'max' => self::int($f['max'] ?? null, 1, $L['options'], 0),
             'verify' => [
                 'tries' => self::int($vf['tries'] ?? null, 1, $L['tries'], self::VERIFY_DEFAULTS['tries']),
                 'ttlMin' => self::int($vf['ttlMin'] ?? null, 1, $L['ttlMin'], self::VERIFY_DEFAULTS['ttlMin']),
@@ -488,6 +489,9 @@ class FormRules
         if (in_array($f['type'], self::PICK_TYPES, true) && $f['labeled']) {
             $out[] = "{$k}_label";
         }
+        if ($f['type'] === 'checkbox') {
+            array_push($out, "{$k}_label", "{$k}_count");
+        }
         if ($f['type'] === 'date') {
             $out[] = "{$k}_iso";
         }
@@ -606,6 +610,9 @@ class FormRules
                 }
             } elseif (array_filter($choices, fn (array $o): bool => $o['parent'] !== '') !== []) {
                 $out[] = "{$T} 「{$label}」의 보기에 상위값이 있는데 상위 항목을 고르지 않았습니다";
+            }
+            if ($f['type'] === 'checkbox') {
+                array_push($out, ...self::multiErrors($f, $r, $T));
             }
             if ($f['type'] === 'list' || array_key_exists('list', $r)) {
                 array_push($out, ...self::listFieldErrors($f, $r, $i, $fields, $c, $T));
@@ -914,7 +921,7 @@ class FormRules
             $out[] = "{$title}에 입력 항목이 없습니다";
         }
         foreach ($fields as $f) {
-            if (in_array($f['type'], self::PICK_TYPES, true) && $f['source'] === null && $f['choices'] === []) {
+            if ((in_array($f['type'], self::PICK_TYPES, true) || $f['type'] === 'checkbox') && $f['source'] === null && $f['choices'] === []) {
                 $out[] = "{$title} 「{$f['label']}」에 보기가 없습니다";
             }
         }
@@ -935,6 +942,38 @@ class FormRules
                     $out[] = "{$title} 「{$f['label']}」의 단계를 골라 주세요";
                 }
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * 여러 개 고르기의 저장 규칙 — 저장값의 쉼표, 최소 · 최대 개수(form.ts multiErrors 와 같은 문장)
+     *
+     * @param  array<string, mixed>  $f
+     * @param  array<string, mixed>  $r
+     * @return list<string>
+     */
+    private static function multiErrors(array $f, array $r, string $T): array
+    {
+        $out = [];
+        $label = $f['label'];
+        $choices = $f['choices'];
+        if (array_filter($choices, fn (array $o): bool => str_contains($o['value'], ',')) !== []) {
+            $out[] = "{$T} 「{$label}」: 여러 개 고르기 항목의 값에는 쉼표를 쓸 수 없습니다";
+        }
+        // 상위 항목이 있으면 상위값마다 보기 수가 다르다 — 가장 많은 쪽을 기준으로 본다
+        $n = $f['parent'] !== '' ? max([0, ...array_count_values(array_map(fn (array $o): string => $o['parent'], $choices))]) : count($choices);
+        $bad = fn (string $k, int $lo): bool => array_key_exists($k, $r) && $r[$k] !== null && $r[$k] !== ''
+            && ($r[$k] !== $f[$k] || $f[$k] < $lo || ($n > 0 && $f[$k] > $n));
+        if ($bad('min', 0)) {
+            $out[] = "{$T} 「{$label}」의 최소 개수는 0~보기 수({$n}개)입니다";
+        }
+        if ($bad('max', 1)) {
+            $out[] = "{$T} 「{$label}」의 최대 개수는 1~보기 수({$n}개)이고, 비우면 제한이 없습니다";
+        }
+        if ($f['max'] > 0 && $f['min'] > $f['max']) {
+            $out[] = "{$T} 「{$label}」의 최소 개수가 최대 개수보다 큽니다";
         }
 
         return $out;
