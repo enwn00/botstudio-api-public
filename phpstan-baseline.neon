@@ -163,7 +163,7 @@ parameters:
 			path: app/Http/Resources/KnowledgeDocResource.php
 
 		-
-			message: '#^Parameter \#1 \$array \(list\<array\{id\: string, name\: string, desc\: string, type\: string, values\: list\<array\{value\: string, synonyms\: list\<non\-empty\-string\>\}\>, pattern\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			message: '#^Parameter \#1 \$array \(list\<array\{id\: string, name\: string, desc\: string, type\: string, values\: list\<array\{value\: string, synonyms\: list\<non\-empty\-string\>\}\>, pattern\: string, echoHide\?\: true\}\>\) of array_values is already a list, call has no effect\.$#'
 			identifier: arrayValues.list
 			count: 1
 			path: app/Support/BotNlu.php

@@ -45,6 +45,17 @@ class BotNluTest extends TestCase
         ], $entities);
     }
 
+    public function test_echo_hide_is_kept_only_when_turned_on(): void
+    {
+        $entities = BotNlu::normalizeEntities([
+            ['id' => 'phone4', 'name' => '휴대폰 뒤 4자리', 'type' => 'regex', 'pattern' => '[0-9]{4}', 'echoHide' => true],
+            ['id' => 'media', 'name' => '매체 코드', 'type' => 'regex', 'pattern' => 'AD[0-9]+', 'echoHide' => 'yes'],
+        ]);
+
+        $this->assertTrue($entities[0]['echoHide'] ?? false);
+        $this->assertArrayNotHasKey('echoHide', $entities[1]);
+    }
+
     public function test_entity_errors_name_each_problem(): void
     {
         $entities = BotNlu::normalizeEntities([

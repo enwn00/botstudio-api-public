@@ -48,6 +48,8 @@ final class BotNlu
     }
 
     /**
+     * 「말풍선에서 가림」(echoHide)은 켠 엔터티에만 둔다 — 고객이 친 말풍선에서 이 엔터티 값을 가린다(값은 그대로 쓴다)
+     *
      * @param  list<mixed>  $entities
      * @return list<array{id: string, name: string, desc: string, type: string, values: list<array{value: string, synonyms: list<string>}>, pattern: string}>
      */
@@ -70,6 +72,7 @@ final class BotNlu
                 'type' => (string) ($entity['type'] ?? 'list'),
                 'values' => array_values($values),
                 'pattern' => (string) ($entity['pattern'] ?? ''),
+                ...(($entity['echoHide'] ?? false) === true ? ['echoHide' => true] : []),
             ];
         }, $entities));
     }
