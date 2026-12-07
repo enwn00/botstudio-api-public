@@ -126,6 +126,11 @@ Route::prefix('v1')->group(function (): void {
         ->group(function (): void {
             Route::get('/', [AiAgentController::class, 'show']);
             Route::get('/knowledge/{docKey}', [AiAgentController::class, 'showDoc']);
+            // 읽기 — 시나리오 초안 · 공개 판(판 비교), 저장한 회귀 시험(다시 돌리기는 미리보기 대화로)
+            Route::get('/flows/{flowKey}', [AiAgentController::class, 'showFlow']);
+            Route::get('/flows/{flowKey}/versions', [FlowVersionController::class, 'index']);
+            Route::get('/flows/{flowKey}/versions/{version}', [FlowVersionController::class, 'show'])->whereNumber('version');
+            Route::get('/regressions', [RegressionController::class, 'index']);
             // 쓰기 — 관리자가 계획을 확인한 실행만(AIB-12)
             Route::middleware(RequireAiAgentConfirmed::class)->group(function (): void {
                 Route::post('/entities', [AiAgentController::class, 'addEntities']);
@@ -133,6 +138,7 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/flows', [AiAgentController::class, 'storeFlow']);
                 Route::put('/flows/{flowKey}', [AiAgentController::class, 'updateFlow']);
                 Route::post('/knowledge', [AiAgentController::class, 'storeDoc']);
+                Route::post('/knowledge/url', [AiAgentController::class, 'importDoc']);
                 Route::put('/knowledge/{docKey}', [AiAgentController::class, 'updateDoc']);
                 Route::post('/evals', [AiAgentController::class, 'addEvals']);
             });
