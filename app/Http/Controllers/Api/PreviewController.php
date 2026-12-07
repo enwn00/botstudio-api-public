@@ -235,7 +235,9 @@ class PreviewController extends Controller
             foreach (GraphValidator::structureErrors($flow->graph ?? null) as $error) {
                 $errors[] = "「{$flow->name}」: {$error}";
             }
-            $flows[] = ['id' => $flow->id, 'name' => $flow->name, 'kind' => $flow->kind, 'active' => (bool) ($flow->active ?? true), 'graph' => $flow->graph ?? null];
+            // 고객용 이름 — 보낸 칸이 있으면 그 값(비우면 시나리오 이름), 없으면 미리보기에서 저장된 값을 쓴다
+            $customer = property_exists($flow, 'customerName') ? ['customerName' => is_string($flow->customerName) && trim($flow->customerName) !== '' ? mb_substr(trim($flow->customerName), 0, 40) : null] : [];
+            $flows[] = ['id' => $flow->id, 'name' => $flow->name, ...$customer, 'kind' => $flow->kind, 'active' => (bool) ($flow->active ?? true), 'graph' => $flow->graph ?? null];
         }
         if ($errors !== []) {
             $this->failWith('flows', $errors);

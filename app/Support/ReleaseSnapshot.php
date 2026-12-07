@@ -43,6 +43,8 @@ final class ReleaseSnapshot
                     'id' => $flow->flow_key,
                     // 공개할 때의 이름 — 초안에서 이름만 바꿔도 고객에게는 공개해야 나간다
                     'name' => $flow->live_name ?? $flow->name,
+                    // 고객용 이름(공개할 때의 값) — 있을 때만 싣는다. 없는 흐름은 예전 릴리스와 내용이 같아 새 릴리스가 생기지 않는다
+                    ...($flow->live_customer_name === null ? [] : ['customerName' => $flow->live_customer_name]),
                     'kind' => $flow->kind,
                     'ver' => $flow->live_version,
                     'graph' => $flow->live_graph,
@@ -75,7 +77,7 @@ final class ReleaseSnapshot
      * 인텐트 · 엔터티 · 추론 기준은 릴리스와 같다(학습된 예시만).
      * 단 AI 봇 만들기(draftIntents)는 학습하지 않은 예시까지 싣는다 — 에이전트는 학습(고객에게 내보내기)을 하지 않고 초안으로만 시험한다.
      *
-     * @param  list<array{id: string, name: string, kind: string, active: bool, graph: mixed}>|null  $draftFlows
+     * @param  list<array{id: string, name: string, customerName?: ?string, kind: string, active: bool, graph: mixed}>|null  $draftFlows
      * @return array<string, mixed>
      */
     public static function preview(Bot $bot, ?array $draftFlows = null, bool $draftIntents = false): array
@@ -92,11 +94,24 @@ final class ReleaseSnapshot
         $flows = $draftFlows ?? $bot->flows->map(fn (Flow $flow): array => [
             'id' => $flow->flow_key,
             'name' => $flow->name,
+            ...($flow->customer_name === null ? [] : ['customerName' => $flow->customer_name]),
             'kind' => $flow->kind,
             'active' => $flow->active,
             'graph' => $flow->graph,
         ])->values()->all();
-        $content['flows'] = array_map(fn (array $flow): array => [...$flow, 'ver' => 0], $flows);
+        // 화면이 보낸 초안에 고객용 이름이 없으면 저장된 값을 쓴다(편집기가 이 칸을 아직 보내지 않아도 테스트 탭이 같게 돈다)
+        $saved = [];
+        foreach ($bot->flows as $flow) {
+            /** @var Flow $flow */
+            if ($flow->customer_name !== null) {
+                $saved[$flow->flow_key] = $flow->customer_name;
+            }
+        }
+        $content['flows'] = array_map(fn (array $flow): array => [
+            ...$flow,
+            ...(! array_key_exists('customerName', $flow) && isset($saved[$flow['id']]) ? ['customerName' => $saved[$flow['id']]] : []),
+            'ver' => 0,
+        ], $flows);
         // 지식도 초안으로 — 공개 전 문서까지 테스트 탭에서 찾아볼 수 있게 한다
         $content['knowledge'] = self::knowledge($bot->knowledgeDocs()->get()->map(fn (KnowledgeDoc $doc): array => [
             'id' => $doc->doc_key, 'title' => $doc->title, 'body' => $doc->body, 'ver' => 0,

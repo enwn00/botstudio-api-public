@@ -139,7 +139,7 @@ parameters:
 			path: app/Http/Resources/BotResource.php
 
 		-
-			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: object, live\: array\{ver\: int, graph\: object, at\: string\}\|null, updated\: string, \.\.\.\} but returns array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, graph\: string\|null, at\: string\}\|null, updated\: string, \.\.\.\}\.$#'
+			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, customerName\: string\|null, kind\: string, active\: bool, archived\: bool, graph\: object, live\: array\{ver\: int, graph\: object, at\: string\}\|null, \.\.\.\} but returns array\{id\: string, name\: string, customerName\: string\|null, kind\: string, active\: bool, archived\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, graph\: string\|null, at\: string\}\|null, \.\.\.\}\.$#'
 			identifier: return.type
 			count: 1
 			path: app/Http/Resources/FlowResource.php
@@ -229,13 +229,13 @@ parameters:
 			path: app/Support/ReleaseSnapshot.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, name\: string, kind\: string, active\: bool, graph\: string\}, Closure\(App\\Models\\Flow\)\: array\{id\: string, name\: string, kind\: string, active\: bool, graph\: string\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, name\: string, customerName\?\: string, kind\: string, active\: bool, graph\: string\}, Closure\(App\\Models\\Flow\)\: array\{id\: string, name\: string, customerName\?\: string, kind\: string, active\: bool, graph\: string\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Support/ReleaseSnapshot.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, name\: string, kind\: string, ver\: int\<0, max\>\|null, graph\: string\|null\}, Closure\(App\\Models\\Flow\)\: array\{id\: string, name\: string, kind\: string, ver\: int\<0, max\>\|null, graph\: string\|null\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, name\: string, customerName\?\: string, kind\: string, ver\: int\<0, max\>\|null, graph\: string\|null\}, Closure\(App\\Models\\Flow\)\: array\{id\: string, name\: string, customerName\?\: string, kind\: string, ver\: int\<0, max\>\|null, graph\: string\|null\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Support/ReleaseSnapshot.php

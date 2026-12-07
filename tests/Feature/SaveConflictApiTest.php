@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Resources\FlowResource;
 use App\Models\Bot;
 use App\Models\BotRelease;
 use App\Models\Flow;
@@ -108,5 +109,30 @@ class SaveConflictApiTest extends TestCase
         $this->assertNotContains('초안 이름', $names);
         // 이름만 바꾼 초안 저장은 고객에게 나가는 내용이 같아 새 릴리스를 만들지 않는다
         $this->assertSame(1, BotRelease::query()->where('bot_id', $flow->bot_id)->count());
+    }
+
+    public function test_customer_name_is_saved_published_and_sent_only_when_set(): void
+    {
+        $this->runtimeAccepts();
+        $flow = Flow::factory()->create(['flow_key' => 'f_change', 'name' => '예약 변경']);
+        $url = "/api/v1/bots/{$flow->bot_id}/flows/f_change";
+        $before = FlowResource::revOf($flow->fresh());
+        $this->assertSame(SaveRevision::of($flow->name, $flow->fresh()->graph), $before, '고객용 이름이 없는 흐름의 판은 예전 값 그대로');
+        $this->postJson("{$url}/publish", ['memo' => '첫 공개'])->assertOk();
+        $first = BotRelease::query()->where('bot_id', $flow->bot_id)->orderByDesc('number')->first();
+        $this->assertArrayNotHasKey('customerName', json_decode(json_encode($first->snapshot), true)['flows'][0], '비어 있으면 릴리스에 싣지 않는다');
+
+        $this->putJson($url, ['customerName' => str_repeat('가', 41)])->assertStatus(422)->assertJsonValidationErrors('customerName');
+        $saved = $this->putJson($url, ['customerName' => '  예약 바꾸기  '])->assertOk()->json('data');
+        $this->assertSame('예약 바꾸기', $saved['customerName']);
+        $this->assertNotSame($before, $saved['rev']);
+        $this->assertSame(1, BotRelease::query()->where('bot_id', $flow->bot_id)->count(), '초안만 바꾸면 릴리스는 그대로');
+
+        $this->postJson("{$url}/publish", ['memo' => '고객용 이름'])->assertOk();
+        $latest = BotRelease::query()->where('bot_id', $flow->bot_id)->orderByDesc('number')->first();
+        $sent = json_decode(json_encode($latest->snapshot), true)['flows'][0];
+        $this->assertSame(['예약 변경', '예약 바꾸기'], [$sent['name'], $sent['customerName']]);
+
+        $this->putJson($url, ['customerName' => ''])->assertOk()->assertJsonPath('data.customerName', null);
     }
 }
