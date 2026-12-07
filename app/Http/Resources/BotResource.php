@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Bot;
+use App\Support\BotLogoImage;
 use App\Support\BotNlu;
 use App\Support\BotSettings;
 use App\Support\DisplayTime;
@@ -37,7 +38,7 @@ class BotResource extends JsonResource
             'nlu' => ['ok' => $nlu['ok'], 'ask' => $nlu['ask'], 'trainedAt' => DisplayTime::short($nlu['trainedAt'] === null ? null : Carbon::parse($nlu['trainedAt']))],
             'contexts' => $this->contexts ?? [],
             'evals' => $this->evals ?? [],
-            'settings' => BotSettings::merged($this->name, $this->settings),
+            'settings' => $this->settingsWithLogoUrl(),
             // 스킨 · 인트로 저장 충돌 막기의 판 — 설정을 저장할 때 settingsBaseRev 로 돌려보낸다
             'settingsRev' => self::settingsRevOf($this->resource),
             'flows' => FlowResource::collection($this->flows),
@@ -48,6 +49,22 @@ class BotResource extends JsonResource
                 'memo' => $publish->memo,
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * 설정 — 로고가 있으면 관리자 화면이 그림을 받을 주소(url)를 붙인다
+     *
+     * @return array{skin: array<string, mixed>, intro: array<string, mixed>}
+     */
+    private function settingsWithLogoUrl(): array
+    {
+        $settings = BotSettings::merged($this->name, $this->settings);
+        $logo = BotLogoImage::metaOf($settings);
+        if ($logo !== null) {
+            $settings['skin']['logo'] = [...$logo, 'url' => BotLogoImage::adminUrl($this->resource, (string) $logo['hash'])];
+        }
+
+        return $settings;
     }
 
     /** 스킨 · 인트로(도구 포함, 저장된 그대로)의 판 */
