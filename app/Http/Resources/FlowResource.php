@@ -16,7 +16,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class FlowResource extends JsonResource
 {
     /**
-     * @return array{id: string, name: string, customerName: ?string, kind: string, active: bool, archived: bool, graph: object, live: ?array{ver: int, graph: object, at: string}, updated: string, rev: string}
+     * @return array{id: string, name: string, customerName: ?string, kind: string, active: bool, archived: bool, graph: object, live: ?array{ver: int, customerName: ?string, graph: object, at: string}, updated: string, rev: string}
      */
     public function toArray(Request $request): array
     {
@@ -32,6 +32,8 @@ class FlowResource extends JsonResource
             'graph' => $this->graph,
             'live' => $this->live_version === null ? null : [
                 'ver' => $this->live_version,
+                // 운영 중인 판의 고객용 이름 — 초안(customerName)과 견줘 「운영 중 / 초안」을 가른다
+                'customerName' => $this->live_customer_name,
                 'graph' => $this->live_graph,
                 'at' => DisplayTime::short($this->live_at),
             ],

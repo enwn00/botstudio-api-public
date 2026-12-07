@@ -139,7 +139,7 @@ parameters:
 			path: app/Http/Resources/BotResource.php
 
 		-
-			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, customerName\: string\|null, kind\: string, active\: bool, archived\: bool, graph\: object, live\: array\{ver\: int, graph\: object, at\: string\}\|null, \.\.\.\} but returns array\{id\: string, name\: string, customerName\: string\|null, kind\: string, active\: bool, archived\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, graph\: string\|null, at\: string\}\|null, \.\.\.\}\.$#'
+			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, customerName\: string\|null, kind\: string, active\: bool, archived\: bool, graph\: object, live\: array\{ver\: int, customerName\: string\|null, graph\: object, at\: string\}\|null, \.\.\.\} but returns array\{id\: string, name\: string, customerName\: string\|null, kind\: string, active\: bool, archived\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, customerName\: string\|null, graph\: string\|null, at\: string\}\|null, \.\.\.\}\.$#'
 			identifier: return.type
 			count: 1
 			path: app/Http/Resources/FlowResource.php

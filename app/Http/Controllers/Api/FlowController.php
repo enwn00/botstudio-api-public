@@ -136,6 +136,7 @@ class FlowController extends Controller
                 'bot_id' => $bot->id,
                 'flow_key' => $flow->flow_key,
                 'flow_name' => $flow->name,
+                'customer_name' => $flow->customer_name,
                 'version' => $version,
                 'memo' => $memo,
                 // 이 판의 그래프를 남긴다 — 이전 판과 견주고 초안으로 되돌릴 때 쓴다

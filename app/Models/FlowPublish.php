@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $version
  * @property string $memo
+ * @property string|null $customer_name 그 판의 고객용 이름 — 비었거나 이 칸을 넣기 전에 공개한 판은 null
  * @property object|null $graph 그 판의 그래프 — 이 칸을 넣기 전에 공개한 판은 null
  * @property Carbon|null $published_at
  */
@@ -17,7 +18,7 @@ class FlowPublish extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['bot_id', 'flow_key', 'flow_name', 'version', 'memo', 'graph', 'published_at'];
+    protected $fillable = ['bot_id', 'flow_key', 'flow_name', 'customer_name', 'version', 'memo', 'graph', 'published_at'];
 
     protected function casts(): array
     {
