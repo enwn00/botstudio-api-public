@@ -7,9 +7,17 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * 지식 문서 하나. 초안(title · body)을 고치고 [공개]하면 공개본(live_*)이 된다. 고객에게는 공개본만 나간다.
+ * source_* 는 PDF · 웹 주소에서 가져온 문서의 출처다(웹 주소면 [다시 가져오기]에 쓴다). 직접 쓴 문서는 비어 있다.
+ *
+ * @property Carbon|null $live_at
+ * @property string|null $source_kind
+ * @property string|null $source_url
+ * @property string|null $source_name
+ * @property Carbon|null $fetched_at
  */
 class KnowledgeDoc extends Model
 {
@@ -22,11 +30,11 @@ class KnowledgeDoc extends Model
     /** 본문 최대 길이(글자). 이보다 긴 문서는 나눠서 올린다 */
     public const MAX_BODY = 100_000;
 
-    protected $fillable = ['bot_id', 'doc_key', 'title', 'body', 'live_title', 'live_body', 'live_version', 'live_at', 'position'];
+    protected $fillable = ['bot_id', 'doc_key', 'title', 'body', 'live_title', 'live_body', 'live_version', 'live_at', 'position', 'source_kind', 'source_url', 'source_name', 'fetched_at'];
 
     protected function casts(): array
     {
-        return ['live_at' => 'datetime'];
+        return ['live_at' => 'datetime', 'fetched_at' => 'datetime'];
     }
 
     public function bot(): BelongsTo

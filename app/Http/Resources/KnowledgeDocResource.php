@@ -18,7 +18,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class KnowledgeDocResource extends JsonResource
 {
     /**
-     * @return array{id: string, title: string, body: string, chunks: int, dirty: bool, live: ?array{ver: int, title: string, at: string, chunks: int}, updated: string}
+     * @return array{id: string, title: string, body: string, chunks: int, dirty: bool, live: ?array{ver: int, title: string, at: string, chunks: int}, source: ?array{kind: string, url: ?string, name: ?string, at: string}, updated: string, rev: string}
      */
     public function toArray(Request $request): array
     {
@@ -34,6 +34,12 @@ class KnowledgeDocResource extends JsonResource
                 'at' => DisplayTime::short($this->live_at),
                 'chunks' => count(KnowledgeChunker::chunks($this->doc_key, (string) $this->live_title, (string) $this->live_body)),
             ] : null,
+            'source' => $this->source_kind === null ? null : [
+                'kind' => $this->source_kind,
+                'url' => $this->source_url,
+                'name' => $this->source_name,
+                'at' => DisplayTime::short($this->fetched_at),
+            ],
             'updated' => DisplayTime::short($this->updated_at),
             'rev' => self::revOf($this->resource),
         ];

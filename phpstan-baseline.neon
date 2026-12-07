@@ -181,7 +181,7 @@ parameters:
 			path: app/Http/Resources/BotResource.php
 
 		-
-			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: object, live\: array\{ver\: int, graph\: object, at\: string\}\|null, updated\: string\} but returns array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, graph\: string\|null, at\: string\}\|null, updated\: string\}\.$#'
+			message: '#^Method App\\Http\\Resources\\FlowResource\:\:toArray\(\) should return array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: object, live\: array\{ver\: int, graph\: object, at\: string\}\|null, updated\: string, \.\.\.\} but returns array\{id\: string, name\: string, kind\: string, active\: bool, archived\: bool, graph\: string, live\: array\{ver\: int\<0, max\>, graph\: string\|null, at\: string\}\|null, updated\: string, \.\.\.\}\.$#'
 			identifier: return.type
 			count: 1
 			path: app/Http/Resources/FlowResource.php
@@ -200,12 +200,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$time of static method App\\Support\\DisplayTime\:\:short\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Resources/KnowledgeDocResource.php
-
-		-
-			message: '#^Parameter \#1 \$time of static method App\\Support\\DisplayTime\:\:short\(\) expects Illuminate\\Support\\Carbon\|null, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Resources/KnowledgeDocResource.php

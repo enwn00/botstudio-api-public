@@ -109,7 +109,7 @@ class KnowledgeApiTest extends TestCase
     {
         $bot = Bot::factory()->create();
 
-        $this->post("/api/v1/bots/{$bot->id}/knowledge/upload", ['file' => UploadedFile::fake()->createWithContent('rules.pdf', '%PDF-1.4')], ['Accept' => 'application/json'])
+        $this->post("/api/v1/bots/{$bot->id}/knowledge/upload", ['file' => UploadedFile::fake()->createWithContent('rules.docx', 'PK')], ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors('file');
         $this->post("/api/v1/bots/{$bot->id}/knowledge/upload", ['file' => UploadedFile::fake()->createWithContent('rules.txt', "\xB0\xA1\xB3\xAA")], ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonPath('errors.file.0', 'UTF-8 로 저장한 파일만 올릴 수 있습니다.');

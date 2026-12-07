@@ -10,6 +10,7 @@ use App\Models\Flow;
 use App\Models\KnowledgeDoc;
 use App\Support\GraphValidator;
 use App\Support\KnowledgeChunker;
+use App\Support\KnowledgeImporter;
 use App\Support\ReleasePublisher;
 use App\Support\SaveRevision;
 use Illuminate\Http\JsonResponse;
@@ -43,25 +44,78 @@ class KnowledgeController extends Controller
         return (new KnowledgeDocResource($doc))->response()->setStatusCode(201);
     }
 
-    /** .md · .txt 파일을 올려 새 문서(초안)로 만든다. 제목은 맨 위 # 제목, 없으면 파일 이름이다. */
-    public function upload(Request $request, Bot $bot): JsonResponse
+    /**
+     * 파일을 올려 새 문서(초안)로 만든다.
+     * .md · .txt 는 글 그대로(제목은 맨 위 # 제목, 없으면 파일 이름), .pdf 는 쪽마다 글을 뽑아 「## N쪽」 아래 둔다(제목은 문서 정보, 없으면 파일 이름).
+     */
+    public function upload(Request $request, Bot $bot, KnowledgeImporter $importer): JsonResponse
     {
-        $request->validate(['file' => ['required', 'file', 'max:'.self::MAX_UPLOAD_KB, 'extensions:md,txt']], [
+        $request->validate(['file' => ['required', 'file', 'extensions:md,txt,pdf']], [
             'file.required' => '올릴 파일을 골라 주세요.',
-            'file.max' => '파일은 '.self::MAX_UPLOAD_KB.'KB 까지 올릴 수 있습니다.',
-            'file.extensions' => '.md 또는 .txt 파일만 올릴 수 있습니다.',
+            'file.file' => '파일을 올리지 못했습니다. 크기가 너무 크면 나눠서 올려 주세요.',
+            'file.extensions' => '.md · .txt · .pdf 파일만 올릴 수 있습니다.',
         ]);
         /** @var UploadedFile $file */
         $file = $request->file('file');
+        $name = $file->getClientOriginalName();
+        if (strtolower($file->getClientOriginalExtension()) === 'pdf') {
+            if ($file->getSize() > KnowledgeImporter::PDF_MAX_KB * 1024) {
+                $this->failWith('file', ['PDF 는 '.(KnowledgeImporter::PDF_MAX_KB / 1024).'MB 까지 올릴 수 있습니다.']);
+            }
+            $got = $importer->pdf((string) file_get_contents($file->getRealPath()), $name);
+            $doc = $this->create($bot, null, $this->validTitle(mb_substr($got['title'], 0, 80)), $this->validBody($got['body']), [
+                'source_kind' => 'pdf', 'source_name' => mb_substr($name, 0, 200), 'fetched_at' => now(),
+            ]);
+
+            return $this->created($doc, $got['truncated']);
+        }
+        if ($file->getSize() > self::MAX_UPLOAD_KB * 1024) {
+            $this->failWith('file', ['.md · .txt 파일은 '.self::MAX_UPLOAD_KB.'KB 까지 올릴 수 있습니다.']);
+        }
         $text = (string) file_get_contents($file->getRealPath());
         if (! mb_check_encoding($text, 'UTF-8')) {
             $this->failWith('file', ['UTF-8 로 저장한 파일만 올릴 수 있습니다.']);
         }
         $text = preg_replace('/^\x{FEFF}/u', '', $text) ?? $text;
-        $title = preg_match('/^#\s+(.+?)\s*$/mu', $text, $match) ? $match[1] : pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        $title = preg_match('/^#\s+(.+?)\s*$/mu', $text, $match) ? $match[1] : pathinfo($name, PATHINFO_FILENAME);
         $doc = $this->create($bot, null, $this->validTitle(mb_substr($title, 0, 80)), $this->validBody($text));
 
         return (new KnowledgeDocResource($doc))->response()->setStatusCode(201);
+    }
+
+    /** 웹 주소의 본문을 가져와 새 문서(초안)로 만든다. 나중에 [다시 가져오기]로 바뀐 내용을 받을 수 있다. */
+    public function importUrl(Request $request, Bot $bot, KnowledgeImporter $importer): JsonResponse
+    {
+        $url = trim($this->textField($this->jsonBody($request), 'url'));
+        if ($url === '' || mb_strlen($url) > 2000 || ! preg_match('#^https?://#i', $url)) {
+            $this->failWith('url', ['http:// 또는 https:// 로 시작하는 주소(2000자까지)를 넣어 주세요.']);
+        }
+        $got = $importer->url($url);
+        $doc = $this->create($bot, null, $this->validTitle(mb_substr($got['title'], 0, 80)), $this->validBody($got['body']), [
+            'source_kind' => 'url', 'source_url' => mb_substr($got['url'], 0, 2000), 'fetched_at' => now(),
+        ]);
+
+        return $this->created($doc, $got['truncated']);
+    }
+
+    /** [다시 가져오기] — 웹 주소에서 가져온 문서의 초안 본문을 지금 페이지 내용으로 바꾼다. 제목 · 공개본은 그대로다. */
+    public function refetch(Bot $bot, string $docKey, KnowledgeImporter $importer): KnowledgeDocResource
+    {
+        $doc = $this->findDoc($bot, $docKey);
+        if ($doc->source_kind !== 'url' || $doc->source_url === null) {
+            $this->failWith('url', ['웹 주소에서 가져온 문서만 다시 가져올 수 있습니다.']);
+        }
+        $got = $importer->url($doc->source_url);
+        $doc->body = $this->validBody($got['body']);
+        $doc->fetched_at = now();
+        $doc->save();
+
+        return (new KnowledgeDocResource($doc))->additional(['meta' => ['truncated' => $got['truncated'], 'changed' => $doc->wasChanged('body')]]);
+    }
+
+    private function created(KnowledgeDoc $doc, bool $truncated): JsonResponse
+    {
+        return (new KnowledgeDocResource($doc))->additional(['meta' => ['truncated' => $truncated]])->response()->setStatusCode(201);
     }
 
     /** [저장] — 초안의 제목 · 본문을 바꾼다. 공개본은 그대로다. */
@@ -121,7 +175,8 @@ class KnowledgeController extends Controller
         return response()->json(['data' => KnowledgeChunker::chunks($doc->doc_key, $doc->title, $doc->body)]);
     }
 
-    private function create(Bot $bot, mixed $key, string $title, string $body): KnowledgeDoc
+    /** @param array<string, mixed> $source */
+    private function create(Bot $bot, mixed $key, string $title, string $body, array $source = []): KnowledgeDoc
     {
         if ($key !== null && (! is_string($key) || ! preg_match(KnowledgeDoc::KEY_PATTERN, $key))) {
             $this->failWith('id', ['문서 키는 영문·숫자·밑줄 1~40자입니다.']);
@@ -137,6 +192,7 @@ class KnowledgeController extends Controller
             'title' => $title,
             'body' => $body,
             'position' => (int) $bot->knowledgeDocs()->max('position') + 1,
+            ...$source,
         ]);
     }
 
