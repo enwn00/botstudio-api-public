@@ -122,7 +122,7 @@ class AiAgentApiTest extends TestCase
 
         $this->agent('POST', $url, $plain, ['intents' => [
             ['name' => '환불 요청', 'desc' => '환불하고 싶다는 말', 'examples' => ['환불하고 싶어요', '돈 돌려받고 싶어요']],
-            ['name' => '예약 변경', 'examples' => ['날짜 바꿀래요']],
+            ['name' => '예약 변경', 'desc' => '', 'answer' => '', 'slots' => [], 'examples' => ['날짜 바꿀래요']],
         ]])->assertOk()->assertJsonPath('data.added', ['환불 요청'])->assertJsonPath('data.extended', ['예약 변경']);
 
         $intents = collect($bot->fresh()->intents)->keyBy('name');

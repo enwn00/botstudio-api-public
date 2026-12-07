@@ -114,14 +114,15 @@ class AiAgentController extends Controller
 
                 continue;
             }
+            // 빈 칸(엄격 스키마라 늘 오는 칸)은 보내지 않은 것으로 본다
             $have = $stored[$byName[$name]] ?? null;
             if ($have !== null) {
                 foreach (['desc', 'answer'] as $field) {
-                    if (array_key_exists($field, $row) && trim((string) $row[$field]) !== $have[$field]) {
+                    if (trim((string) ($row[$field] ?? '')) !== '' && trim((string) $row[$field]) !== $have[$field]) {
                         $errors[] = "있는 인텐트 「{$name}」의 {$field} 는 관리자가 고칩니다. 예시만 더할 수 있습니다.";
                     }
                 }
-                if (array_key_exists('slots', $row) && $row['slots'] !== $have['slots']) {
+                if (is_array($row['slots'] ?? null) && $row['slots'] !== [] && $row['slots'] !== $have['slots']) {
                     $errors[] = "있는 인텐트 「{$name}」의 slots 는 관리자가 고칩니다. 예시만 더할 수 있습니다.";
                 }
             }
