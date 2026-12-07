@@ -104,6 +104,8 @@ final class GraphValidator
      * 저장을 막는 오류 — 구조 오류에 노드 설정의 저장 규칙(목록 노드의 상한 · 틀 · CSS 는 ListRules, 웹 콘텐츠의 주소 · 선택자 · 상한은 WebRules, 입력 폼의 이름 · 겹침 · 상한은 FormRules)을 더한다.
      * 테스트 탭(미리보기)은 구조만 본다(만드는 중인 설정도 돌려 볼 수 있게 — 대화 실행 서비스가 그릴 때 다시 거른다).
      *
+     * 값 설정 여러 줄과 노드의 「들어갈 때 비우기」는 SetRules.
+     *
      * 버튼 선택 보기의 동의어 · 엔터티 값 · 대답 표시는 ChoiceRules — $entities(봇의 엔터티)를 주면 이은 엔터티 값이 봇에 있는지도 본다.
      *
      * @param  list<array<string, mixed>>|null  $entities
@@ -132,6 +134,8 @@ final class GraphValidator
             if (($node->type ?? '') === 'choice') {
                 $errors = [...$errors, ...ChoiceRules::errors($node->cfg ?? null, $name, $entities)];
             }
+            // 값 설정 줄 · 들어갈 때 비우기(4-CTX) — 옛 { key, value } 값 설정은 지금처럼 막지 않는다
+            $errors = [...$errors, ...SetRules::errors($node, $name)];
         }
 
         return $errors;
