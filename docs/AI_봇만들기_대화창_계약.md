@@ -92,7 +92,7 @@
 | `tool` | `tool`, `ok: bool`, `line` | 진행 한 줄. 예: 「인텐트 2개 저장」, 「평가 3문장 중 2 맞음」, 거절이면 `ok=false` 와 까닭 |
 | `waiting` | `for: confirm|reply` | 입력 창을 연다 |
 | `report` | `report`(2.5) | 끝 보고 카드 |
-| `stopped` | `stop` | 「멈췄습니다. 초안은 남아 있습니다」 등 `stop.message` |
+| `stopped` | `stop`, `saved: bool`(멈추기 전까지 저장한 초안이 있는가, 옛 기록에는 없음) | `stop.message`. 「이미 저장한 초안은 남아 있습니다」는 `saved` 가 참일 때만 붙인다 |
 
 ### 2.5 끝 보고(AIB-15)
 
