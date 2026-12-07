@@ -1,12 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Call to function array_key_exists\(\) with ''tools'' and array\{\}\|array\{skin\?\: array\<string, mixed\>, intro\?\: array\<string, mixed\>\} will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: app/Http/Controllers/Api/BotController.php
-
-		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Flow\)\: bool given\.$#'
 			identifier: argument.type
 			count: 1
@@ -225,12 +219,6 @@ parameters:
 		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:published\(\)\.$#'
 			identifier: method.notFound
-			count: 1
-			path: app/Support/ReleaseSnapshot.php
-
-		-
-			message: '#^Offset ''tools'' does not exist on array\{skin\: array\<string, mixed\>, intro\: array\<string, mixed\>\}\.$#'
-			identifier: offsetAccess.notFound
 			count: 1
 			path: app/Support/ReleaseSnapshot.php
 

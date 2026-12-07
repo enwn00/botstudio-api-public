@@ -62,7 +62,7 @@ class BotSettings
 
     /**
      * @param  array<string, mixed>|null  $saved
-     * @return array{skin: array<string, mixed>, intro: array<string, mixed>}
+     * @return array{skin: array<string, mixed>, intro: array<string, mixed>, tools: list<array<string, mixed>>}
      */
     public static function merged(string $botName, ?array $saved): array
     {
@@ -206,10 +206,122 @@ class BotSettings
                 }, is_array($tool['outputs'] ?? null) ? $tool['outputs'] : [])),
                 // 고객이 적은 값을 그대로 보낸다(입력 폼의 제출 시 검증 · API 선택지 · 주소 찾기) — 켠 도구에만 둔다(끄면 가려 보낸다)
                 ...(($tool['raw'] ?? false) === true ? ['raw' => true] : []),
+                // 요청 헤더(API 키 같은 비밀) — 저장된 것은 잠근 값(secret)만, 관리자가 새로 넣은 값(value)은 저장 전에 잠근다(sealToolHeaders)
+                ...(($headers = self::normalizeHeaders($tool['headers'] ?? null)) !== [] ? ['headers' => $headers] : []),
             ];
         }
 
         return $out;
+    }
+
+    /** 도구 하나에 둘 수 있는 요청 헤더 수 · 값 길이 */
+    public const TOOL_HEADER_LIMITS = ['count' => 5, 'value' => 1000];
+
+    /** 정할 수 없는 헤더 — 연결 · 길이 · 호스트는 실행 서비스가 정한다 */
+    private const RESERVED_HEADERS = ['host', 'content-length', 'content-type', 'connection', 'transfer-encoding', 'keep-alive', 'upgrade', 'te', 'trailer', 'expect', 'proxy-authorization', 'proxy-connection', 'user-agent', 'accept-encoding'];
+
+    /**
+     * @return list<array{name: string, secret: string, value?: string}>
+     */
+    private static function normalizeHeaders(mixed $headers): array
+    {
+        if (! is_array($headers)) {
+            return [];
+        }
+        $out = [];
+        foreach (array_values($headers) as $h) {
+            if (! is_array($h)) {
+                continue;
+            }
+            $row = ['name' => trim((string) ($h['name'] ?? '')), 'secret' => is_string($h['secret'] ?? null) ? $h['secret'] : ''];
+            if (is_string($h['value'] ?? null) && $h['value'] !== '') {
+                $row['value'] = $h['value'];
+            }
+            $out[] = $row;
+        }
+
+        return $out;
+    }
+
+    /**
+     * 저장하기 전에 헤더 값을 잠근다 — 새로 넣은 값(value)은 잠그고, 비워 보낸 헤더는 같은 도구 · 같은 이름의 저장된 잠근 값을 이어 쓴다.
+     * 관리자가 보낸 secret 은 쓰지 않는다(다른 봇의 잠근 값을 옮겨 오지 못하게). 이어 쓸 값도 없는 헤더는 문장으로 돌려준다
+     *
+     * @param  list<array<string, mixed>>  $tools  normalizeTools 를 거친 새 도구
+     * @param  list<array<string, mixed>>  $saved  지금 저장된 도구
+     * @return array{tools: list<array<string, mixed>>, errors: list<string>}
+     */
+    public static function sealToolHeaders(array $tools, array $saved): array
+    {
+        $old = [];
+        foreach (self::normalizeTools($saved) as $t) {
+            foreach ($t['headers'] ?? [] as $h) {
+                $old[$t['id']][strtolower($h['name'])] = $h['secret'];
+            }
+        }
+        $errors = [];
+        foreach ($tools as $n => $tool) {
+            if (! isset($tool['headers'])) {
+                continue;
+            }
+            foreach ($tool['headers'] as $i => $h) {
+                $value = $h['value'] ?? '';
+                $secret = $value !== '' ? ToolSecret::seal($value) : ($old[$tool['id']][strtolower($h['name'])] ?? '');
+                if ($secret === '') {
+                    $errors[] = 'API 도구 '.($n + 1).'번'.($tool['name'] !== '' ? "(「{$tool['name']}」)" : '')."의 헤더 「{$h['name']}」에 값을 넣어 주세요.";
+                }
+                $tools[$n]['headers'][$i] = ['name' => $h['name'], 'secret' => $secret];
+            }
+        }
+
+        return ['tools' => $tools, 'errors' => $errors];
+    }
+
+    /**
+     * 관리자 화면에 보낼 도구 — 헤더는 이름과 「값 있음」만(잠근 값도 보내지 않는다)
+     *
+     * @param  list<array<string, mixed>>  $tools
+     * @return list<array<string, mixed>>
+     */
+    public static function toolsForAdmin(array $tools): array
+    {
+        return array_map(function (array $t): array {
+            if (isset($t['headers'])) {
+                $t['headers'] = array_map(fn (array $h): array => ['name' => $h['name'], 'set' => ($h['secret'] ?? '') !== ''], $t['headers']);
+            }
+
+            return $t;
+        }, $tools);
+    }
+
+    /**
+     * 요청 헤더의 모양 — 개수 · 이름(영문 · 숫자 · 하이픈, 정할 수 없는 이름 제외) · 겹침 · 값 길이 · 줄바꿈
+     *
+     * @param  list<array{name: string, secret: string, value?: string}>  $headers
+     * @return list<string>
+     */
+    private static function hesample-fashions(string $at, array $headers): array
+    {
+        $errors = [];
+        if (count($headers) > self::TOOL_HEADER_LIMITS['count']) {
+            $errors[] = "{$at}: 요청 헤더는 ".self::TOOL_HEADER_LIMITS['count'].'개까지 넣을 수 있습니다.';
+        }
+        $seen = [];
+        foreach ($headers as $h) {
+            $name = strtolower($h['name']);
+            if (! preg_match('/^[A-Za-z0-9-]{1,40}$/', $h['name']) || in_array($name, self::RESERVED_HEADERS, true) || str_starts_with($name, 'sec-') || str_starts_with($name, 'proxy-')) {
+                $errors[] = "{$at}: 헤더 이름 「{$h['name']}」은 영문 · 숫자 · 하이픈 40자까지로 넣어 주세요(Host · Content-Type 같은 이름은 정할 수 없음).";
+            } elseif (isset($seen[$name])) {
+                $errors[] = "{$at}: 헤더 이름 「{$h['name']}」이 겹칩니다.";
+            }
+            $seen[$name] = true;
+            $value = $h['value'] ?? '';
+            if (mb_strlen($value) > self::TOOL_HEADER_LIMITS['value'] || preg_match('/[\x00-\x1F\x7F]/', $value)) {
+                $errors[] = "{$at}: 헤더 「{$h['name']}」의 값은 줄바꿈 없이 ".self::TOOL_HEADER_LIMITS['value'].'자까지 넣어 주세요.';
+            }
+        }
+
+        return $errors;
     }
 
     /**
@@ -268,6 +380,7 @@ class BotSettings
             if (count($keys) !== count(array_unique($keys))) {
                 $errors[] = "{$at}: 출력 변수 이름이 겹칩니다.";
             }
+            $errors = [...$errors, ...self::hesample-fashions($at, $tool['headers'] ?? [])];
         }
 
         return $errors;

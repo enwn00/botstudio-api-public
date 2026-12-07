@@ -123,9 +123,15 @@ class BotController extends Controller
                 SaveRevision::guard((object) ['baseRev' => $body->settingsBaseRev], BotResource::settingsRevOf($bot));
             }
             $next = $this->settingsFrom($body) ?? [];
+            $saved = is_array($bot->settings['tools'] ?? null) ? $bot->settings['tools'] : [];
             // 스킨 · 인트로만 저장할 때 등록 API 도구가 지워지지 않게(도구는 API 도구 화면에서 따로 저장한다)
-            if (! array_key_exists('tools', $next) && is_array($bot->settings['tools'] ?? null)) {
-                $next['tools'] = $bot->settings['tools'];
+            if (! array_key_exists('tools', $next) && $saved !== []) {
+                $next['tools'] = $saved;
+            } elseif (array_key_exists('tools', $next)) {
+                // 요청 헤더 값은 잠가서 저장한다 — 비워 보낸 헤더는 저장된 값을 이어 쓴다
+                $sealed = BotSettings::sealToolHeaders($next['tools'], $saved);
+                $this->failIfAny('settings', $sealed['errors']);
+                $next['tools'] = $sealed['tools'];
             }
             // 로고는 올리기 · 지우기 API 로만 바뀐다 — 보낸 스킨에 있어도 버리고 서버의 것을 둔다
             $bot->settings = BotLogoImage::keep($next, $bot->settings);
@@ -248,7 +254,7 @@ class BotController extends Controller
     /**
      * 챗봇 페이지 설정(스킨 · 인트로)을 검사해서 저장할 배열로 만든다. 보내지 않았으면 null(기본값 사용).
      *
-     * @return array{skin?: array<string, mixed>, intro?: array<string, mixed>}|null
+     * @return array{skin?: array<string, mixed>, intro?: array<string, mixed>, tools?: list<array<string, mixed>>}|null
      */
     private function settingsFrom(object $body): ?array
     {

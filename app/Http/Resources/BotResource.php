@@ -57,11 +57,12 @@ class BotResource extends JsonResource
     /**
      * 설정 — 로고가 있으면 관리자 화면이 그림을 받을 주소(url)를 붙인다
      *
-     * @return array{skin: array<string, mixed>, intro: array<string, mixed>}
+     * @return array{skin: array<string, mixed>, intro: array<string, mixed>, tools: list<array<string, mixed>>}
      */
     private function settingsWithLogoUrl(): array
     {
         $settings = BotSettings::merged($this->name, $this->settings);
+        $settings['tools'] = BotSettings::toolsForAdmin($settings['tools']);
         $logo = BotLogoImage::metaOf($settings);
         if ($logo !== null) {
             $settings['skin']['logo'] = [...$logo, 'url' => BotLogoImage::adminUrl($this->resource, (string) $logo['hash'])];
