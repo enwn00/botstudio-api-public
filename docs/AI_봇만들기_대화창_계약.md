@@ -9,9 +9,8 @@
 [자료 넣기] ──▶ POST …/ai-builder/materials   (자료마다 한 번, 지식 문서 초안이 됨)
 [보내기]   ──▶ POST …/ai-builder/runs          (문장 + 자료 문서 키)
                  running(planning) ─ 에이전트가 읽고 show_plan ─▶ waiting(confirm)  ← 계획 카드
-[이대로 만들기] ▶ POST …/runs/{id}/confirm      ─▶ running(building) ─▶ waiting(reply) + 끝 보고
+[이대로 만들기] ▶ POST …/runs/{id}/confirm      ─▶ running(building) ─▶ ended(done) + 끝 보고
 [고쳐 줘]      ▶ POST …/runs/{id}/messages     ─▶ running(planning) ─▶ waiting(confirm) (계획 다시)
-[이어 말하기]  ▶ POST …/runs/{id}/messages     ─▶ running(building) ─▶ waiting(reply) + 끝 보고
 [멈추기]       ▶ POST …/runs/{id}/stop         ─▶ ended(cancelled) (저장한 초안은 남음)
 진행 보기      ◀ GET  …/runs/{id}?after={seq}  (돌 동안 1~2초마다)
 ```
@@ -78,7 +77,7 @@
 } }
 ```
 - `plan` 은 계획이 나오기 전 `null`. `stop` 은 `ended` 일 때만 `{reason, message, category?, status?}`(AIB-B 의 멈춤 까닭 그대로).
-- `report` 는 만들기 차례가 끝날 때마다(`waitingFor=reply`) 새로 채워진다(2.5).
+- `report` 는 만들기 차례가 끝나면 채워지고, 그 실행은 `ended` + `stop.reason=done` 으로 닫힌다(2.5). 더 고칠 것은 새 실행(2.2)으로 보낸다. 예전에 `waiting(reply)` + 끝 보고로 남은 기록도 `ended(done)` 으로 읽힌다.
 - 다른 봇의 실행 id 는 404.
 
 ### 2.4 진행 줄(events)
@@ -99,19 +98,23 @@
 
 ```json
 {
-  "flows": [{ "key": "ai_refund_request", "name": "환불 접수", "live": false, "link": "/b/{bot}/flows/ai_refund_request?versions=1" }],
+  "flows": [{ "key": "ai_refund_request", "name": "환불 접수", "live": false, "liveVersion": null, "link": "/b/{bot}/flows/ai_refund_request?versions=1" }],
   "docs":  [{ "key": "k94xzhgxd", "title": "환불 규정", "live": false, "link": "/b/{bot}/knowledge" }],
   "intents": { "added": ["환불 요청"], "extended": [] },
   "entities": ["order_no"],
   "evals": { "total": 3, "correct": 2, "rate": 67, "wrong": [{ "q": "…", "expect": "…", "got": "…" }] },
   "unresolved": ["평가 「환불 처리 언제 돼요」가 「문서 · 환불 규정」으로 감", "save_flow: …(거절 까닭)"],
-  "summary": "에이전트의 마지막 보고 글",
+  "notSaved": ["시나리오 「환불 접수」"],
+  "summary": "초안을 만들었습니다: 인텐트 「환불 요청」, 엔터티 「order_no」, …\n저장 못 함: 시나리오 「환불 접수」.\n에이전트의 마지막 글",
   "usage": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0 }
 }
 ```
 - `flows[].link` 는 흐름 편집기에서 판 비교 창(4-V)을 여는 주소다(`versions=1` 을 화면이 읽어 판 비교 창을 연다). 공개도 거기서 한다.
 - `evals` 는 이 실행의 마지막 run_evals 결과(부르지 않았으면 `null`).
 - `unresolved` 는 틀린 평가 문장과 끝내 거절된 도구 줄.
+- `flows[].liveVersion` 은 그 시나리오의 운영 판 번호(공개 전이면 `null`). 이 실행은 자기가 만든 시나리오만 고칠 수 있어, 실행 중에 관리자가 공개한 경우에만 숫자가 온다.
+- `notSaved` 는 저장이 끝내 거절된 것의 이름(엔터티 · 인텐트 · 시나리오 · 지식 문서 · 평가 문장 수).
+- `summary` 첫 줄은 계획이 아니라 실제로 저장된 것이다. 멈춘 실행이면 「멈추기 전까지 저장한 초안: …」. 저장 못 한 것이 있으면 다음 줄에 「저장 못 함: …」, 그 뒤에 에이전트의 마지막 글이 붙는다.
 
 ### 2.6 `POST /runs/{id}/confirm` — 이대로 만들기(AIB-12)
 
@@ -123,7 +126,7 @@
 ```json
 { "text": "인텐트에 배송 문의도 넣어 줘", "materials": ["…"] }
 ```
-`status=waiting` 일 때만. 확인 전(`phase=planning`)이면 「고쳐 줘」(계획을 다시 세움), 만들기 뒤(`phase=building`)면 이어 말하기. 말은 단계를 바꾸지 않는다 — 단계를 바꾸는 것은 확인(2.6)뿐이다. 202 `{data: RunView}`(`events` 는 비어 있을 수 있으니 이어서 2.3 을 읽는다). 422: 빈 말 · 없는 자료 키. 409: 도는 중 · 끝남.
+`status=waiting` 일 때만. 확인 전(`phase=planning`)이면 「고쳐 줘」(계획을 다시 세움), 만들기 중(`phase=building`) 에이전트가 물어 기다리면 이어 말하기. 끝 보고를 낸 실행은 닫혀 있어 409 다. 말은 단계를 바꾸지 않는다 — 단계를 바꾸는 것은 확인(2.6)뿐이다. 202 `{data: RunView}`(`events` 는 비어 있을 수 있으니 이어서 2.3 을 읽는다). 422: 빈 말 · 없는 자료 키. 409: 도는 중 · 끝남.
 
 ### 2.8 `POST /runs/{id}/stop` — 멈추기(AIB-14)
 
@@ -132,6 +135,23 @@
 ### 2.9 `GET /runs` — 이 봇의 최근 실행
 
 창을 다시 열 때 이어 볼 실행을 찾는다. 200 `{data:[{id, status, waitingFor, prompt, createdAt, updatedAt}]}`(최근 20개, 시각은 ms).
+
+### 2.10 `GET /api/v1/ai-builder/settings` — 모드 · 키 · 한도(봇 밖 경로)
+
+창을 열 때 지금 쓸 모드와 새 실행의 한도를 읽는다. `PUT` 으로 키 · 모드를 바꿔도 같은 모양이 온다.
+
+```json
+{ "data": {
+  "mode": "auto | claude | ollama | mock",
+  "effective": "claude | ollama | mock | null",
+  "effectiveLabel": "…", "note": "…",
+  "key": { "saved": true, "last4": "abcd", "savedAt": "…", "unreadable": false },
+  "ollama": { "on": false, "model": null },
+  "limits": { "maxTokensPerCall": 16000, "maxToolRounds": 40, "maxTotalTokens": 300000 }
+} }
+```
+- `limits` 는 새 실행에 붙는 한도로, 2.2 · 2.3 의 `limits` 와 같은 값이다(runtime `GET /internal/ai-builder/status` 에서 읽음). runtime 에 닿지 않으면 `null`.
+- 키 원문은 어디에도 오지 않는다.
 
 ## 3. api → runtime 내부 경로(화면은 부르지 않음)
 
@@ -144,6 +164,7 @@
 | `GET /internal/ai-builder/runs/:id?after=` | — | RunView(2.3) |
 | `POST /internal/ai-builder/runs/:id/stop` | — | `{stopping}` |
 | `GET /internal/ai-builder/bots/:botId/runs` | — | 2.9 의 목록 |
+| `GET /internal/ai-builder/status` | — | `{ollama:{on,model}, key:{received,last4}, limits}` — `limits` 는 2.10 의 값 |
 
 - 토큰은 실행이 돌 때만 산다. api 는 시작 · 이어 가기마다 토큰을 새로 발급해 넘기고(`made` · `confirmed_at` 은 이어받음), 도는 중이 아닌 실행을 읽으면 회수한다.
 - 기다리는 실행은 메모리에 남지 않는다. 이어 가기는 저장된 대화(messages)에 관리자 말을 붙여 다시 돈다.

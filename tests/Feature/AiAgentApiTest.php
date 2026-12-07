@@ -218,6 +218,11 @@ class AiAgentApiTest extends TestCase
         $this->agent('PUT', "/api/v1/ai-agent/bots/{$bot->id}/flows/refund", $plain, ['graph' => $graph, 'baseRev' => $made['rev']])->assertOk();
         $this->assertSame('고쳤습니다', $flow->fresh()->graph->nodes[1]->cfg->text);
         $this->assertNull($flow->fresh()->live_version);
+        // 봇 읽기에는 운영 판 번호가 함께 온다 — 끝 보고가 판 비교 링크에 쓴다
+        $this->agent('GET', "/api/v1/ai-agent/bots/{$bot->id}", $plain)->assertOk()->assertJsonPath('data.flows.1.liveVersion', null);
+        $flow->forceFill(['live_version' => 2])->save();
+        $this->agent('GET', "/api/v1/ai-agent/bots/{$bot->id}", $plain)->assertOk()
+            ->assertJsonPath('data.flows.1.id', 'refund')->assertJsonPath('data.flows.1.liveVersion', 2)->assertJsonPath('data.flows.1.published', true);
 
         $this->agent('PUT', "/api/v1/ai-agent/bots/{$bot->id}/flows/{$theirs->flow_key}", $plain, ['graph' => self::GRAPH])
             ->assertForbidden()->assertJsonFragment(['message' => '이 실행이 만든 시나리오만 고칠 수 있습니다. 관리자가 만든 시나리오는 그대로 둡니다.']);
