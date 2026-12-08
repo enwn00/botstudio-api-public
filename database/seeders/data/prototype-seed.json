@@ -501,6 +501,46 @@
         "group": "예약"
       },
       {
+        "name": "picked_no",
+        "desc": "고른 항목 · 번호",
+        "group": "지점"
+      },
+      {
+        "name": "picked_name",
+        "desc": "고른 항목 · 지점",
+        "group": "지점"
+      },
+      {
+        "name": "picked_area",
+        "desc": "고른 항목 · 위치",
+        "group": "지점"
+      },
+      {
+        "name": "picked_seats",
+        "desc": "고른 항목 · 좌석",
+        "group": "지점"
+      },
+      {
+        "name": "picked_parking",
+        "desc": "고른 항목 · 주차 무료",
+        "group": "지점"
+      },
+      {
+        "name": "picked_state",
+        "desc": "고른 항목 · 운영 상태",
+        "group": "지점"
+      },
+      {
+        "name": "picked_state_label",
+        "desc": "고른 항목 · 운영 상태(바꾼 글자)",
+        "group": "지점"
+      },
+      {
+        "name": "picked_seats_label",
+        "desc": "고른 항목 · 좌석(바꾼 글자)",
+        "group": "지점"
+      },
+      {
         "name": "space",
         "desc": "공간",
         "group": "입주 상담"
