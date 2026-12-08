@@ -8,9 +8,11 @@ use App\Models\Flow;
 use App\Support\ReleasePublisher;
 use App\Support\VariableUsage;
 use Database\Factories\FlowFactory;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -237,6 +239,35 @@ class ReleaseApiTest extends TestCase
             fn (Request $request): bool => str_ends_with($request->url(), '/releases/1'),
             fn (Request $request): bool => str_ends_with($request->url(), '/releases/2'),
         ]);
+    }
+
+    /** 스냅샷(큰 JSON)을 든 채 정렬하면 MySQL 이 「Out of sort memory」로 실패한다 — 정렬하는 조회는 스냅샷을 읽지 않는다 */
+    public function test_sorted_release_queries_never_read_the_snapshot(): void
+    {
+        $this->runtimeAccepts();
+        $flow = Flow::factory()->create(['flow_key' => 'f_change']);
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/flows/f_change/publish", ['memo' => '첫 공개'])->assertOk();
+        BotRelease::query()->update(['delivered_at' => null]);
+        $sorted = [];
+        DB::listen(function (QueryExecuted $query) use (&$sorted): void {
+            if (str_contains($query->sql, 'bot_releases') && str_contains($query->sql, 'order by')) {
+                $sorted[] = $query->sql;
+            }
+        });
+
+        $this->postJson("/api/v1/bots/{$flow->bot_id}/flows/f_change/publish", ['memo' => '둘째 공개'])->assertOk();
+        $this->assertSame(0, app(ReleasePublisher::class)->deliverPending());
+        BotRelease::query()->update(['delivered_at' => null]);
+        $this->assertSame(BotRelease::query()->count(), app(ReleasePublisher::class)->deliverPending());
+        $this->getJson("/api/v1/bots/{$flow->bot_id}/release")->assertOk();
+        app(ReleasePublisher::class)->prune(1);
+
+        $this->assertNotEmpty($sorted);
+        foreach ($sorted as $sql) {
+            $this->assertStringNotContainsString('select *', $sql);
+            $this->assertStringNotContainsString('snapshot', $sql);
+        }
+        $this->assertSame(0, BotRelease::query()->pending()->count());
     }
 
     public function test_release_number_continues_when_a_bot_is_recreated_with_the_same_id(): void
