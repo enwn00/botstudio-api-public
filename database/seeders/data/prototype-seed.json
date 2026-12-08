@@ -484,6 +484,176 @@
         "name": "pass_type",
         "desc": "이용권",
         "group": "인텐트 슬롯"
+      },
+      {
+        "name": "reservation_count",
+        "desc": "예약 건수",
+        "group": "예약"
+      },
+      {
+        "name": "new_date_iso",
+        "desc": "바꿀 날짜(YYYY-MM-DD)",
+        "group": "예약"
+      },
+      {
+        "name": "want_date_iso",
+        "desc": "이용일(YYYY-MM-DD)",
+        "group": "예약"
+      },
+      {
+        "name": "space",
+        "desc": "공간",
+        "group": "입주 상담"
+      },
+      {
+        "name": "space_label",
+        "desc": "공간 표시명",
+        "group": "입주 상담"
+      },
+      {
+        "name": "space_size",
+        "desc": "규모",
+        "group": "입주 상담"
+      },
+      {
+        "name": "space_size_label",
+        "desc": "규모 표시명",
+        "group": "입주 상담"
+      },
+      {
+        "name": "company",
+        "desc": "회사명",
+        "group": "입주 상담"
+      },
+      {
+        "name": "applicant",
+        "desc": "담당자 이름",
+        "group": "입주 상담"
+      },
+      {
+        "name": "contact",
+        "desc": "연락처",
+        "group": "입주 상담"
+      },
+      {
+        "name": "contact_email",
+        "desc": "이메일",
+        "group": "입주 상담"
+      },
+      {
+        "name": "contact_email_masked",
+        "desc": "이메일 가린 값",
+        "group": "입주 상담"
+      },
+      {
+        "name": "visit_date",
+        "desc": "방문 희망일",
+        "group": "입주 상담"
+      },
+      {
+        "name": "visit_date_iso",
+        "desc": "방문 희망일(YYYY-MM-DD)",
+        "group": "입주 상담"
+      },
+      {
+        "name": "mail_addr",
+        "desc": "우편물 받을 주소",
+        "group": "입주 상담"
+      },
+      {
+        "name": "mail_addr_detail",
+        "desc": "우편물 받을 주소 · 상세주소",
+        "group": "입주 상담"
+      },
+      {
+        "name": "mail_addr_zip",
+        "desc": "우편물 받을 주소 · 우편번호",
+        "group": "입주 상담"
+      },
+      {
+        "name": "agree",
+        "desc": "개인정보 수집 · 이용 동의",
+        "group": "입주 상담"
+      },
+      {
+        "name": "news",
+        "desc": "새 지점 소식 받기(선택)",
+        "group": "입주 상담"
+      },
+      {
+        "name": "phone_verified",
+        "desc": "휴대폰 번호 인증 여부",
+        "group": "회원"
+      },
+      {
+        "name": "rag_answer",
+        "desc": "문서 답변",
+        "group": "대화"
+      },
+      {
+        "name": "coupon_code",
+        "desc": "쿠폰 번호",
+        "group": "쿠폰"
+      },
+      {
+        "name": "coupon_region",
+        "desc": "지역",
+        "group": "쿠폰"
+      },
+      {
+        "name": "coupon_region_label",
+        "desc": "지역 표시명",
+        "group": "쿠폰"
+      },
+      {
+        "name": "coupon_branch",
+        "desc": "쓸 지점",
+        "group": "쿠폰"
+      },
+      {
+        "name": "coupon_branch_label",
+        "desc": "쓸 지점 표시명",
+        "group": "쿠폰"
+      },
+      {
+        "name": "coupon_branch_tel",
+        "desc": "쓸 지점 전화번호",
+        "group": "쿠폰"
+      },
+      {
+        "name": "coupon_name",
+        "desc": "쿠폰 이름(검증 응답)",
+        "group": "쿠폰"
+      },
+      {
+        "name": "coupon_until",
+        "desc": "쿠폰 유효기간(검증 응답)",
+        "group": "쿠폰"
+      },
+      {
+        "name": "selected_reservation_no_label",
+        "desc": "바꿀 예약 표시값",
+        "group": "예약"
+      },
+      {
+        "name": "member_idv",
+        "desc": "휴대폰 본인인증",
+        "group": "회원"
+      },
+      {
+        "name": "idv_name",
+        "desc": "본인인증 이름(가린 값)",
+        "group": "회원"
+      },
+      {
+        "name": "idv_phone",
+        "desc": "본인인증 휴대폰번호(가린 값)",
+        "group": "회원"
+      },
+      {
+        "name": "idv_birth",
+        "desc": "본인인증 생년월일(가린 값)",
+        "group": "회원"
       }
     ],
     "flows": [
@@ -5922,7 +6092,13 @@
     ],
     "created": "2026-11-02",
     "intents": [],
-    "contexts": [],
+    "contexts": [
+      {
+        "name": "rag_answer",
+        "desc": "문서 답변",
+        "group": "대화"
+      }
+    ],
     "flows": [
       {
         "id": "f57",

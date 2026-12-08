@@ -158,8 +158,9 @@ class PrototypeSeeder extends Seeder
      * 있는 시나리오(같은 flow_key) · 인텐트(같은 이름)는 고치지 않고, DB 에 없는 예시 봇은 만들지 않는다.
      *
      * 있는 시나리오의 노드는 NODE_UPDATES 에 적은 것만, 처음 데이터의 옛 모양 그대로일 때 바꾼다(초안 · 운영 버전 둘 다).
+     * 등록 변수(contexts)는 같은 이름이 없는 것만 더한다 — 새 시나리오가 만드는 변수가 「변수 목록에 아직 없습니다」로 남지 않게.
      *
-     * @return array<string, array{intents: list<string>, flows: list<string>, nodes: list<string>}> 봇마다 더하거나 바꾼 것
+     * @return array<string, array{intents: list<string>, flows: list<string>, nodes: list<string>, contexts: list<string>}> 봇마다 더하거나 바꾼 것
      */
     public function addMissing(): array
     {
@@ -173,6 +174,12 @@ class PrototypeSeeder extends Seeder
             $newIntents = array_values(array_filter($this->toArray($data->intents), fn (array $i): bool => ! in_array($i['name'], $names, true)));
             if ($newIntents !== []) {
                 $bot->intents = [...($bot->intents ?? []), ...$newIntents];
+                $bot->save();
+            }
+            $contextNames = array_column($bot->contexts ?? [], 'name');
+            $newContexts = array_values(array_filter($this->toArray($data->contexts), fn (array $c): bool => ! in_array($c['name'], $contextNames, true)));
+            if ($newContexts !== []) {
+                $bot->contexts = [...($bot->contexts ?? []), ...$newContexts];
                 $bot->save();
             }
             $keys = $bot->flows()->pluck('flow_key')->all();
@@ -199,8 +206,8 @@ class PrototypeSeeder extends Seeder
                 }
             }
             $changedNodes = [...$this->updateNodes($bot, $data, $newFlows), ...$this->updateEdges($bot, $data, $newFlows)];
-            if ($newIntents !== [] || $newFlows !== [] || $changedNodes !== []) {
-                $added[$bot->id] = ['intents' => array_column($newIntents, 'name'), 'flows' => $newFlows, 'nodes' => $changedNodes];
+            if ($newIntents !== [] || $newFlows !== [] || $changedNodes !== [] || $newContexts !== []) {
+                $added[$bot->id] = ['intents' => array_column($newIntents, 'name'), 'flows' => $newFlows, 'nodes' => $changedNodes, 'contexts' => array_column($newContexts, 'name')];
             }
         }
 

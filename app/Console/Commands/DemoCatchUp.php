@@ -28,7 +28,7 @@ class DemoCatchUp extends Command
             return self::SUCCESS;
         }
         foreach ($added as $botId => $what) {
-            $this->info("{$botId}: 인텐트 ".(implode(', ', $what['intents']) ?: '없음').' · 시나리오 '.(implode(', ', $what['flows']) ?: '없음').' 더함 · 노드 '.(implode(', ', $what['nodes']) ?: '없음').' 바꿈');
+            $this->info("{$botId}: 인텐트 ".(implode(', ', $what['intents']) ?: '없음').' · 시나리오 '.(implode(', ', $what['flows']) ?: '없음').' 더함 · 노드 '.(implode(', ', $what['nodes']) ?: '없음').' 바꿈 · 변수 '.count($what['contexts']).'개 등록');
             $release = $releases->sync(Bot::findOrFail($botId), 'demo_catch_up');
             $this->line($release ? "  릴리스 {$release->number} 를 만들어 보냄" : '  바뀐 내용이 없어 릴리스를 만들지 않음');
         }
