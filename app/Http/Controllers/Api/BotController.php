@@ -276,6 +276,9 @@ class BotController extends Controller
         $this->failIfAny('settings', BotSettings::errors($settings));
 
         $settings = array_intersect_key($settings, ['skin' => true, 'intro' => true, 'tools' => true, 'handoff' => true]);
+        if (isset($settings['skin']['resume'])) {
+            $settings['skin']['resume'] = BotSettings::normalizeResume($settings['skin']['resume']);
+        }
         if (array_key_exists('handoff', $settings)) {
             $settings['handoff'] = ['message' => trim((string) ($settings['handoff']['message'] ?? ''))];
         }

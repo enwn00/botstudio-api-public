@@ -105,6 +105,9 @@ class BotSettings
         if (isset($skin['radius']) && (! is_numeric($skin['radius']) || $skin['radius'] < 0 || $skin['radius'] > 24)) {
             $errors[] = '말풍선 둥글기는 0~24 사이로 넣어 주세요.';
         }
+        if (array_key_exists('resume', $skin)) {
+            $errors = [...$errors, ...self::resumeErrors($skin['resume'])];
+        }
         $intro = $settings['intro'] ?? [];
         if (! is_array($intro)) {
             return [...$errors, '인트로 설정의 모양이 맞지 않습니다.'];
@@ -138,6 +141,45 @@ class BotSettings
         }
 
         return $errors;
+    }
+
+    /** 대화 이어 보기 시간 N 의 범위와 기본값(CH-1 · ADM-SKN-11) — 실행 서비스의 resume-browser.ts 와 같다 */
+    public const RESUME_HOURS_MIN = 1;
+
+    public const RESUME_HOURS_MAX = 24;
+
+    public const RESUME_HOURS_DEFAULT = 2;
+
+    /**
+     * 대화 이어 보기 범위 skin.resume = { scope: tab | browser, hours: 1~24 정수 }. 값이 없으면 「탭마다 새 대화」(실행 서비스가 tab 으로 본다)
+     *
+     * @return list<string>
+     */
+    public static function resumeErrors(mixed $resume): array
+    {
+        if (! is_array($resume) || ($resume !== [] && array_is_list($resume))) {
+            return ['대화 이어 보기 설정의 모양이 맞지 않습니다.'];
+        }
+        $errors = [];
+        if (! in_array($resume['scope'] ?? null, ['tab', 'browser'], true)) {
+            $errors[] = '대화 이어 보기는 「탭마다 새 대화」 또는 「이 브라우저에서 이어 보기」로 넣어 주세요.';
+        }
+        if (array_key_exists('hours', $resume) && (! is_int($resume['hours']) || $resume['hours'] < self::RESUME_HOURS_MIN || $resume['hours'] > self::RESUME_HOURS_MAX)) {
+            $errors[] = '이어 보기 시간은 '.self::RESUME_HOURS_MIN.'~'.self::RESUME_HOURS_MAX.' 사이의 정수로 넣어 주세요.';
+        }
+
+        return $errors;
+    }
+
+    /**
+     * 검사를 통과한 이어 보기 설정을 저장할 모양으로 — scope · hours 두 칸만, hours 가 없으면 기본 2
+     *
+     * @param  array<string, mixed>  $resume
+     * @return array{scope: string, hours: int}
+     */
+    public static function normalizeResume(array $resume): array
+    {
+        return ['scope' => (string) $resume['scope'], 'hours' => (int) ($resume['hours'] ?? self::RESUME_HOURS_DEFAULT)];
     }
 
     /**
