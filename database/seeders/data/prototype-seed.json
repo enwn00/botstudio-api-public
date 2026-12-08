@@ -382,6 +382,35 @@
             "trained": true
           }
         ]
+      },
+      {
+        "name": "법률 · 세무 상담",
+        "desc": "공유오피스가 맡지 않는 법률 · 세무 상담을 청하는 말(거절 인텐트)",
+        "examples": [
+          {
+            "text": "법률 상담 받고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "세무 상담 해 주세요",
+            "trained": true
+          },
+          {
+            "text": "계약서 법률 검토해 주세요",
+            "trained": true
+          },
+          {
+            "text": "세금 신고 대신 해 주세요",
+            "trained": true
+          },
+          {
+            "text": "변호사 연결해 주세요",
+            "trained": true
+          }
+        ],
+        "slots": [],
+        "answer": "법률 · 세무 상담은 도와드리기 어려워요. 입주 · 예약 문의라면 말씀해 주세요.",
+        "refuse": true
       }
     ],
     "contexts": [
