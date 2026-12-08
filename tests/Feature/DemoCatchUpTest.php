@@ -44,6 +44,28 @@ class DemoCatchUpTest extends TestCase
         $this->assertSame(1, Flow::where('bot_id', 'b1')->where('flow_key', 'f_branches')->count());
     }
 
+    public function test_it_registers_missing_seed_variables_and_keeps_existing_ones(): void
+    {
+        $this->app['env'] = 'local';
+        $this->seed(PrototypeSeeder::class);
+        // 처음 데이터가 입주 상담 변수를 등록하기 전의 DB 를 흉내 낸다 + 관리자가 설명을 고친 변수
+        $bot = Bot::findOrFail('b1');
+        $bot->contexts = array_values(array_map(
+            fn (array $c): array => $c['name'] === 'member_type' ? [...$c, 'desc' => '회원 유형(고침)'] : $c,
+            array_filter($bot->contexts, fn (array $c): bool => ! in_array($c['name'], ['company', 'space_label'], true)),
+        ));
+        $bot->save();
+
+        $this->artisan('demo:catch-up')->expectsOutputToContain('변수 2개 등록')->assertSuccessful();
+
+        $names = array_column($bot->fresh()->contexts, 'name');
+        $this->assertContains('company', $names);
+        $this->assertContains('space_label', $names);
+        $this->assertSame(count(array_unique($names)), count($names), '같은 이름을 두 번 넣지 않는다');
+        $this->assertSame('회원 유형(고침)', collect($bot->fresh()->contexts)->firstWhere('name', 'member_type')['desc'], '있는 변수는 고치지 않는다');
+        $this->artisan('demo:catch-up')->expectsOutputToContain('더할 것이 없습니다')->assertSuccessful();
+    }
+
     public function test_it_updates_changed_seed_nodes_only_while_they_are_still_the_old_seed(): void
     {
         $this->app['env'] = 'local';
