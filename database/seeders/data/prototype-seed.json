@@ -239,6 +239,14 @@
           {
             "text": "자리 계약하고 싶어요",
             "trained": true
+          },
+          {
+            "text": "상담하고 싶어요",
+            "trained": true
+          },
+          {
+            "text": "상담 받고 싶어요",
+            "trained": true
           }
         ],
         "slots": [],
