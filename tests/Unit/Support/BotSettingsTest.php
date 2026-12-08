@@ -51,4 +51,18 @@ class BotSettingsTest extends TestCase
         $this->assertSame(['인트로 설정의 모양이 맞지 않습니다.'], BotSettings::errors(['intro' => 'hello']));
         $this->assertSame(['빠른 메뉴는 8개까지 넣을 수 있습니다.'], BotSettings::errors(['intro' => ['menus' => 'all']]));
     }
+
+    public function test_resume_scope_takes_tab_or_browser_and_whole_hours_from_1_to_24(): void
+    {
+        $this->assertSame([], BotSettings::errors(['skin' => ['resume' => ['scope' => 'tab']]]));
+        $this->assertSame([], BotSettings::errors(['skin' => ['resume' => ['scope' => 'browser', 'hours' => 1]]]));
+        $this->assertSame([], BotSettings::errors(['skin' => ['resume' => ['scope' => 'browser', 'hours' => 24]]]));
+        $hours = '이어 보기 시간은 1~24 사이의 정수로 넣어 주세요.';
+        foreach ([0, 25, 2.5, '3', null] as $bad) {
+            $this->assertSame([$hours], BotSettings::errors(['skin' => ['resume' => ['scope' => 'browser', 'hours' => $bad]]]), var_export($bad, true));
+        }
+        $this->assertSame(['대화 이어 보기는 「탭마다 새 대화」 또는 「이 브라우저에서 이어 보기」로 넣어 주세요.'], BotSettings::errors(['skin' => ['resume' => ['scope' => 'device']]]));
+        $this->assertSame(['대화 이어 보기 설정의 모양이 맞지 않습니다.'], BotSettings::errors(['skin' => ['resume' => 'browser']]));
+        $this->assertSame(['scope' => 'browser', 'hours' => 2], BotSettings::normalizeResume(['scope' => 'browser', 'extra' => 'x']));
+    }
 }

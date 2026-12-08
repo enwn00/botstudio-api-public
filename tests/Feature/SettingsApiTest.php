@@ -152,4 +152,30 @@ class SettingsApiTest extends TestCase
         $this->patchJson($url, ['settings' => ['handoff' => ['message' => '']]])->assertOk();
         $this->assertObjectNotHasProperty('handoff', $latest());
     }
+
+    public function test_resume_scope_is_saved_with_only_scope_and_hours_and_goes_out_in_the_release(): void
+    {
+        $bot = Bot::factory()->create();
+        $url = "/api/v1/bots/{$bot->id}";
+
+        $this->patchJson($url, ['settings' => ['skin' => ['resume' => ['scope' => 'browser', 'hours' => 25]]]])
+            ->assertStatus(422)->assertJsonValidationErrors('settings');
+        $this->assertSame(0, BotRelease::query()->where('bot_id', $bot->id)->count());
+
+        $this->patchJson($url, ['settings' => ['skin' => ['brand' => '#0F7B5F', 'resume' => ['scope' => 'browser', 'extra' => 'x']]]])
+            ->assertOk()->assertJsonPath('data.settings.skin.resume', ['scope' => 'browser', 'hours' => 2]);
+        $snapshot = BotRelease::query()->where('bot_id', $bot->id)->sole()->snapshot;
+        $this->assertSame('browser', $snapshot->skin->resume->scope);
+        $this->assertSame(2, $snapshot->skin->resume->hours);
+    }
+
+    public function test_bot_without_resume_setting_sends_no_resume_in_the_release(): void
+    {
+        $bot = Bot::factory()->create();
+
+        $this->patchJson("/api/v1/bots/{$bot->id}", ['settings' => ['skin' => ['brand' => '#0F7B5F']]])->assertOk();
+
+        $snapshot = BotRelease::query()->where('bot_id', $bot->id)->sole()->snapshot;
+        $this->assertObjectNotHasProperty('resume', $snapshot->skin);
+    }
 }
