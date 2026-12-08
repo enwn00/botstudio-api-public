@@ -108,6 +108,8 @@ Route::prefix('v1')->group(function (): void {
         // 대화 기록 — 고객과 실제로 나눈 대화를 대화 실행 서비스에서 읽어 온다(읽기 전용 데모에서는 보여 주지 않는다)
         Route::get('/bots/{bot}/conversations', [ConversationController::class, 'index']);
         Route::get('/bots/{bot}/conversations/stats', [ConversationController::class, 'stats']);
+        // 봇 운영 통계(4-ST) — 기간 · 결과 · 시나리오별 수(대화 실행 서비스가 센다. 읽기 전용 데모에서는 보여 주지 않는다)
+        Route::get('/bots/{bot}/stats', [ConversationController::class, 'botStats']);
         Route::get('/bots/{bot}/conversations/{sessionId}', [ConversationController::class, 'show']);
 
         // 대화 턴 지표 — 대화 실행 서비스의 /internal/metrics 를 그대로 넘긴다(읽기 전용 데모에서는 보여 주지 않는다)
