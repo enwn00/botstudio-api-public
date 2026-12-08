@@ -26,7 +26,8 @@ final class ReleasePublisher
         $hash = ReleaseSnapshot::hash($content);
 
         $created = DB::transaction(function () use ($bot, $reason, $content, $hash): ?BotRelease {
-            $last = BotRelease::query()->where('bot_id', $bot->id)->orderByDesc('number')->lockForUpdate()->first();
+            // 번호 · 해시만 읽는다 — 스냅샷(큰 JSON)을 든 채 정렬하면 MySQL 이 「Out of sort memory」로 실패한다
+            $last = BotRelease::query()->where('bot_id', $bot->id)->orderByDesc('number')->lockForUpdate()->first(['id', 'number', 'content_hash']);
             if ($last !== null && $last->content_hash === $hash) {
                 return null;
             }
@@ -55,9 +56,15 @@ final class ReleasePublisher
     {
         $delivered = 0;
         $failedBots = [];
-        $pending = BotRelease::query()->pending()->when($botId !== null, fn ($query) => $query->where('bot_id', $botId))->orderBy('bot_id')->orderBy('number')->get();
-        foreach ($pending as $release) {
-            if (isset($failedBots[$release->bot_id])) {
+        // 순서는 id · 봇 · 번호만 들고 정한다(스냅샷을 든 채 정렬하지 않게). 스냅샷은 보낼 때 한 줄씩 읽는다
+        $pending = BotRelease::query()->pending()->when($botId !== null, fn ($query) => $query->where('bot_id', $botId))->orderBy('bot_id')->orderBy('number')->get(['id', 'bot_id']);
+        foreach ($pending as $row) {
+            if (isset($failedBots[$row->bot_id])) {
+                continue;
+            }
+            // 그 사이 지워졌거나 다른 요청이 이미 보낸 것은 건너뛴다
+            $release = BotRelease::query()->pending()->find($row->id);
+            if ($release === null) {
                 continue;
             }
             if ($this->deliver($release)) {
@@ -132,14 +139,14 @@ final class ReleasePublisher
      */
     public function status(string $botId): array
     {
-        $latest = BotRelease::query()->where('bot_id', $botId)->orderByDesc('number')->first();
-        $oldestPending = BotRelease::query()->pending()->where('bot_id', $botId)->orderBy('number')->first();
+        $latest = BotRelease::query()->where('bot_id', $botId)->orderByDesc('number')->first(['id', 'number', 'delivered_at']);
+        $lastError = BotRelease::query()->pending()->where('bot_id', $botId)->orderBy('number')->value('last_error');
 
         return [
             'number' => $latest?->number,
             'deliveredAt' => DisplayTime::short($latest?->delivered_at),
             'pending' => BotRelease::query()->pending()->where('bot_id', $botId)->count(),
-            'error' => (string) ($oldestPending?->last_error ?? ''),
+            'error' => (string) ($lastError ?? ''),
         ];
     }
 
