@@ -51,6 +51,37 @@ class ConversationApiTest extends TestCase
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'sessions?limit=30'));
     }
 
+    public function test_bot_stats_are_read_from_the_runtime_for_the_asked_range(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['botId' => $bot->id, 'from' => '2026-12-02', 'to' => '2026-12-08', 'totals' => ['sessions' => 3], 'flows' => []]);
+
+        $response = $this->getJson("/api/v1/bots/{$bot->id}/stats?from=2026-12-02&to=2026-12-08");
+
+        $response->assertOk()->assertJsonPath('data.totals.sessions', 3)->assertJsonPath('data.from', '2026-12-02');
+        Http::assertSent(fn (Request $request): bool => $request->url() === "http://runtime.test/internal/bots/{$bot->id}/stats?from=2026-12-02&to=2026-12-08"
+            && $request->hasHeader('X-Internal-Secret', self::SECRET));
+    }
+
+    public function test_bot_stats_pass_the_runtime_range_error_through(): void
+    {
+        $bot = Bot::factory()->create();
+        $this->runtimeAnswers(['message' => '기간은 90일까지 고를 수 있어요.'], 422);
+
+        $this->getJson("/api/v1/bots/{$bot->id}/stats?from=2026-01-01&to=2026-12-08")
+            ->assertStatus(422)->assertJsonPath('message', '기간은 90일까지 고를 수 있어요.');
+    }
+
+    public function test_bot_stats_are_hidden_in_the_read_only_demo_and_need_the_runtime(): void
+    {
+        $bot = Bot::factory()->create();
+        config(['demo.read_only' => true]);
+        $this->getJson("/api/v1/bots/{$bot->id}/stats?from=2026-12-02&to=2026-12-08")->assertForbidden()->assertJsonPath('message', ConversationController::HIDDEN_IN_DEMO);
+
+        config(['demo.read_only' => false, 'services.runtime.url' => null]);
+        $this->getJson("/api/v1/bots/{$bot->id}/stats?from=2026-12-02&to=2026-12-08")->assertStatus(503);
+    }
+
     public function test_stats_are_read_from_the_runtime_for_the_asked_days(): void
     {
         $bot = Bot::factory()->create();

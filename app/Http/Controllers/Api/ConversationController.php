@@ -44,6 +44,20 @@ class ConversationController extends Controller
         return $this->read("/internal/bots/{$bot->id}/sessions/stats", ['days' => $days]);
     }
 
+    /**
+     * 봇 운영 통계(4-ST) — 기간(한국 시간 날짜 from · to, 1~90일) 안에 시작한 대화의 결과 · 날짜별 · 시나리오별 수.
+     * 기간 검사는 실행 서비스가 한다(어기면 422 와 까닭을 그대로 넘긴다). 고객 말 · 대화 id 는 응답에 없다.
+     */
+    public function botStats(Request $request, Bot $bot): JsonResponse
+    {
+        $query = array_map(fn ($v): string => is_string($v) ? mb_substr($v, 0, 10) : '', [
+            'from' => $request->query('from'),
+            'to' => $request->query('to'),
+        ]);
+
+        return $this->read("/internal/bots/{$bot->id}/stats", $query);
+    }
+
     /** 대화 하나의 메시지와 실행 기록. 다른 봇의 대화는 보여 주지 않는다. */
     public function show(Bot $bot, string $sessionId): JsonResponse
     {
